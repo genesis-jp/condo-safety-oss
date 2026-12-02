@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * 🏢 マンション・集合住宅 安否確認システム (Open Source Edition v2.2)
+ * 🏢 マンション・集合住宅 安否確認システム (Open Source Edition v2.5)
  * Condo / Apartment Resident Safety Check System — Google Apps Script Backend
  * ============================================================================
  *
@@ -34,7 +34,11 @@ const DEFAULT_CONFIG = {
   ADMIN_GOOGLE_GROUP: 'your-condo-board@googlegroups.com',
   RESIDENT_GOOGLE_GROUP: '',
 
-  // 5. 各階の戸数設定 (Floor Layout: { 階数: 戸数 })
+  // 5. 各階の戸数・部屋番号設定 (Floor Layout — v2.5: 10階以上・アルファベット・欠番に完全対応)
+  //    次の3形式を自由に混在できます:
+  //    (A) 数値指定: 12: 15  → 1201〜1215 を自動生成（10階以上のタワーマンションも対応）
+  //    (B) 配列指定: 4: ['401','402','403','405'] / 10: ['A-1001','1002B'] / PH: ['PH1','PH2']（欠番・英字・屋上/地下対応）
+  //    (C) オブジェクト指定: 12: { count: 10, exclude: [4, 9], prefix: 'A-', suffix: '' }（欠番除外・接頭辞/接尾辞）
   FLOOR_CONFIG: { 7: 8, 6: 11, 5: 15, 4: 16, 3: 17, 2: 16, 1: 14 },
 
   // 6. 理事・管理者（役員）の部屋番号リスト & 「部屋番号 : Googleメールアドレス」1対1紐付けマスタ
@@ -66,6 +70,124 @@ const SHEET_NAMES = {
   AUDIT_LOGS: 't_audit_logs',
   PASSKEYS: 'm_passkeys'
 };
+
+/**
+ * [v2.5] 階キーのソート順位を算出（PH/R系 > 数値階 > B地下階）
+ */
+function getFloorSortRank(floorKey) {
+  const s = String(floorKey || '').trim().toUpperCase();
+  if (/^(PH|R|RF)/.test(s)) {
+    const n = parseInt(s.replace(/[^0-9]/g, ''), 10);
+    return 10000 + (isNaN(n) ? 0 : n);
+  }
+  if (/^B\d+/.test(s)) {
+    const n = parseInt(s.replace(/[^0-9]/g, ''), 10);
+    return -1 * (isNaN(n) ? 1 : n);
+  }
+  if (/^M\d+/.test(s)) {
+    const n = parseInt(s.replace(/[^0-9]/g, ''), 10);
+    return (isNaN(n) ? 1 : n) + 0.5;
+  }
+  const num = Number(s);
+  if (!isNaN(num)) return num;
+  return 0;
+}
+
+function sortFloorKeysAsc(keys) {
+  return keys.slice().sort(function(a, b) {
+    const diff = getFloorSortRank(a) - getFloorSortRank(b);
+    return diff !== 0 ? diff : String(a).localeCompare(String(b));
+  });
+}
+
+/**
+ * [v2.5] FLOOR_CONFIG の1フロア定義から部屋番号リストを生成（数値・配列・オブジェクト形式対応）
+ */
+function buildRoomsForFloor(floorKey, spec) {
+  const fStr = String(floorKey).trim();
+  if (Array.isArray(spec)) {
+    return spec.map(function(r) { return String(r).trim(); }).filter(Boolean);
+  }
+  if (spec && typeof spec === 'object') {
+    const count = Number(spec.count || 0);
+    const start = Number(spec.start || 1);
+    const padDigits = Number(spec.padDigits || 2);
+    const prefix = String(spec.prefix || '');
+    const suffix = String(spec.suffix || '');
+    const excludeList = Array.isArray(spec.exclude) ? spec.exclude.map(function(x) { return String(x).trim().toUpperCase(); }) : [];
+    const rooms = [];
+    for (let i = start; i < start + count; i++) {
+      const seqStr = String(i).padStart(padDigits, '0');
+      const room = prefix + fStr + seqStr + suffix;
+      if (excludeList.indexOf(String(i)) !== -1 || excludeList.indexOf(seqStr) !== -1 || excludeList.indexOf(room.toUpperCase()) !== -1) {
+        continue;
+      }
+      rooms.push(room);
+    }
+    return rooms;
+  }
+  const count = Number(spec || 0);
+  const rooms = [];
+  for (let i = 1; i <= count; i++) {
+    rooms.push(fStr + (i < 10 ? '0' + i : '' + i));
+  }
+  return rooms;
+}
+
+/**
+ * [v2.5] 部屋番号から階キーを正確に推定（10階以上・英字付き・地下・PH対応）
+ */
+function inferFloorFromRoom(roomNumber, floorConfig) {
+  const raw = String(roomNumber || '').trim();
+  if (!raw) return '1';
+  const upper = raw.toUpperCase();
+
+  if (floorConfig && typeof floorConfig === 'object') {
+    const keys = Object.keys(floorConfig);
+    for (let k = 0; k < keys.length; k++) {
+      const rooms = buildRoomsForFloor(keys[k], floorConfig[keys[k]]);
+      for (let j = 0; j < rooms.length; j++) {
+        if (String(rooms[j]).trim().toUpperCase() === upper) {
+          return String(keys[k]);
+        }
+      }
+    }
+  }
+
+  // 地下階 (例: B101 -> B1, B203 -> B2, B1-01 -> B1)
+  const bMatch = upper.match(/^B(\d+)(?:[-_][A-Z0-9]+)?$/);
+  if (bMatch) {
+    const bDigits = bMatch[1];
+    if (bDigits.length >= 3) {
+      return 'B' + parseInt(bDigits.slice(0, -2), 10);
+    }
+    return 'B' + parseInt(bDigits, 10);
+  }
+
+  // ペントハウス等 (例: PH1, PH-2)
+  const phMatch = upper.match(/^(PH|RF?)(?:[-_]?\d+)?$/);
+  if (phMatch) return phMatch[1];
+
+  // 通常・高層・英字付き (例: 101 -> 1, 1205 -> 12, A-1205 -> 12, 302B -> 3)
+  const numMatch = upper.match(/^(?:[A-Z]+[-_]?)?(\d+)(?:[-_]?[A-Z]+)?$/);
+  if (numMatch) {
+    const digits = numMatch[1];
+    if (digits.length >= 3) {
+      return String(parseInt(digits.slice(0, -2), 10));
+    }
+    return String(parseInt(digits, 10));
+  }
+  return '1';
+}
+
+/**
+ * [v2.5] 既定PINコード生成（3桁以下の数字部屋は '0' + 部屋番号、4桁以上や英字付きは部屋番号そのまま）
+ */
+function buildDefaultPinCode(roomNumber) {
+  const clean = String(roomNumber || '').trim();
+  if (/^\d{1,3}$/.test(clean)) return '0' + clean;
+  return clean;
+}
 
 /**
  * Googleドライブ内の「安否確認システム ＞ 2026年版」フォルダを取得（未作成なら自動生成）
@@ -182,14 +304,19 @@ function getInitialData() {
   if (usersSheet && usersSheet.getLastRow() > 1) {
     const uRows = usersSheet.getDataRange().getValues();
     for (let i = 1; i < uRows.length; i++) {
-      const [roomNumber, ownerName, primaryEmail, memberCount, pinCode, isAdmin, hasRegisteredEmail, needsSupport, supportNote] = uRows[i];
+      const [roomNumber, ownerName, primaryEmail, memberCount, pinCode, isAdmin, hasRegisteredEmail, needsSupport, supportNote, floorCol] = uRows[i];
       if (roomNumber) {
+        const roomStr = String(roomNumber).trim();
+        const resolvedFloor = (floorCol !== undefined && floorCol !== null && String(floorCol).trim() !== '')
+          ? String(floorCol).trim()
+          : inferFloorFromRoom(roomStr, DEFAULT_CONFIG.FLOOR_CONFIG);
         users.push({
-          roomNumber: String(roomNumber),
+          roomNumber: roomStr,
+          floor: resolvedFloor,
           ownerName: String(ownerName || ''),
           primaryEmail: String(primaryEmail || ''),
           memberCount: Number(memberCount || 2),
-          pinCode: String(pinCode || ('0' + roomNumber)),
+          pinCode: String(pinCode || buildDefaultPinCode(roomStr)),
           isAdmin: Boolean(isAdmin),
           hasRegisteredEmail: Boolean(hasRegisteredEmail),
           needsSupport: Boolean(needsSupport),
@@ -724,22 +851,22 @@ function initSpreadsheetIfNeeded() {
 
   if (!ss.getSheetByName(SHEET_NAMES.USERS)) {
     const u = ss.insertSheet(SHEET_NAMES.USERS);
-    u.appendRow(['room_number', 'owner_name', 'primary_email', 'member_count', 'pin_code', 'is_admin', 'has_registered_email', 'needs_support', 'support_note']);
+    u.appendRow(['room_number', 'owner_name', 'primary_email', 'member_count', 'pin_code', 'is_admin', 'has_registered_email', 'needs_support', 'support_note', 'floor']);
 
     const adminEmails = DEFAULT_CONFIG.ADMIN_ROOM_TO_EMAIL;
     const floorConfig = DEFAULT_CONFIG.FLOOR_CONFIG;
-    const floors = Object.keys(floorConfig).map(Number).sort(function(a, b) { return a - b; });
+    const floors = sortFloorKeysAsc(Object.keys(floorConfig));
 
     for (let idx = 0; idx < floors.length; idx++) {
       const f = floors[idx];
-      const count = floorConfig[f];
-      for (let i = 1; i <= count; i++) {
-        const room = f + (i < 10 ? '0' + i : '' + i);
+      const rooms = buildRoomsForFloor(f, floorConfig[f]);
+      for (let i = 0; i < rooms.length; i++) {
+        const room = rooms[i];
         const isAdmin = Boolean(adminEmails[room]);
         // サンプルとして約8割の世帯をメール登録済みとして初期化（スプレッドシート上で自由に変更可能）
-        const hasReg = isAdmin || ((i % 5) !== 0);
+        const hasReg = isAdmin || (((i + 1) % 5) !== 0);
         const email = adminEmails[room] || '';
-        u.appendRow([room, '', email, 2, '0' + room, isAdmin, hasReg, false, '']);
+        u.appendRow([room, '', email, 2, buildDefaultPinCode(room), isAdmin, hasReg, false, '', String(f)]);
       }
     }
   }

@@ -3,7 +3,7 @@ created: 2026-11-07
 tags: [ai-generated, gemini-generated]
 ---
 
-# 🏢 マンション・集合住宅用 災害時安否確認システム (Open Source Edition v2.2)
+# 🏢 マンション・集合住宅用 災害時安否確認システム (Open Source Edition v2.5)
 
 **[🌐 English README (英語版はこちら)](./README.en.md)** ｜ **[📝 バージョン履歴 (CHANGELOG)](./CHANGELOG.md)**
 
@@ -54,7 +54,7 @@ GitHub Pages 上で公開しているインタラクティブ・デモサイト�
 | **[🔐 02. Googleグループ・管理者認証ガイド](./docs/02_google_groups.md)** | 役員用Googleグループ作成、メンバー管理、パスキーによる管理者1対1認証の設定 |
 | **[🔄 03. 年次引き継ぎマニュアル](./docs/03_annual_handover.md)** | 年度末のURLローテーション、過年度データのアーカイブ保存、新旧理事の交代手順 |
 | **[🚨 04. 防災訓練・災害時運用ガイド](./docs/04_drill_operation.md)** | 訓練当日のタイムライン、未回答世帯への「管理者代行入力」、A4記録シート（縦・横）の印刷・PDF出力手順 |
-| **[📝 CHANGELOG.md（バージョン履歴）](./CHANGELOG.md)** | v1.0.0〜v2.2 の機能追加・セキュリティ改善・仕様変更履歴 |
+| **[📝 CHANGELOG.md（バージョン履歴）](./CHANGELOG.md)** | v1.0.0〜v2.5 の機能追加・セキュリティ改善・仕様変更履歴 |
 
 ---
 
@@ -67,7 +67,7 @@ GitHub Pages 上で公開しているインタラクティブ・デモサイト�
    - `TERM_TITLE_JA` / `TERM_TITLE_EN`: 年度・期数（例: `2026年度 (第12期)` / `FY2026 (Term 12)`）
    - `DRIVE_ROOT_FOLDER_NAME`: Googleドライブの親フォルダ名（既定: `安否確認システム`）
    - `DRIVE_YEAR_FOLDER_NAME`: 年度フォルダ名（既定: `2026年版`）
-   - `FLOOR_CONFIG`: 各階の戸数設定（例: `{ 7: 8, 6: 11, 5: 15, ... }`）
+   - `FLOOR_CONFIG`: 各階の戸数・部屋番号設定（v2.5より **10階以上のタワーマンション・アルファベット付き部屋番号・欠番** に対応。数値指定 `{ 12: 15 }`、配列指定 `{ 4: ['401','402','403','405'], PH: ['PH1','PH2'] }`、除外・接頭辞指定 `{ 10: { count: 10, exclude: [4, 9], prefix: 'A-' } }` を混在可能）
 2. [`src/index.html`](./src/index.html) 内の `APP_CONFIG`（1226行目付近）も同じマンション名・階数構成に合わせておくと、オフライン時やGitHub Pagesデモでも同じ部屋構成で表示されます。
 
 ### Step 2: 理事会・防災役員のGoogleアカウント（1対1認証）を設定する

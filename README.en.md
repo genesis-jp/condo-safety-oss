@@ -3,7 +3,7 @@ created: 2026-11-07
 tags: [ai-generated, gemini-generated]
 ---
 
-# 🏢 Condominium & Apartment Emergency Safety Check System (Open Source Edition v2.2)
+# 🏢 Condominium & Apartment Emergency Safety Check System (Open Source Edition v2.5)
 
 **[🇯🇵 日本語版 README はこちら](./README.md)** ｜ **[📝 Changelog](./CHANGELOG.md)**
 
@@ -52,7 +52,7 @@ Detailed operational guides are available in the [`docs/`](./docs/) directory:
 - **[🔐 02. Google Groups & Passkey Admin Guide (`docs/02_google_groups.md`)](./docs/02_google_groups.md)** — Creating the board Google Group, member management, and 1-to-1 Passkey admin binding.
 - **[🔄 03. Annual Handover Manual (`docs/03_annual_handover.md`)](./docs/03_annual_handover.md)** — Fiscal year URL rotation, data archiving, and board member transition checklist.
 - **[🚨 04. Safety Drill & Emergency Operation Guide (`docs/04_drill_operation.md`)](./docs/04_drill_operation.md)** — Drill day workflow, admin proxy reporting (`[代]`), and 1-page A4 report printing/PDF export.
-- **[📝 Changelog (`CHANGELOG.md`)](./CHANGELOG.md)** — Version history from v1.0.0 to v2.2.
+- **[📝 Changelog (`CHANGELOG.md`)](./CHANGELOG.md)** — Version history from v1.0.0 to v2.5.
 
 ---
 
@@ -63,7 +63,7 @@ Detailed operational guides are available in the [`docs/`](./docs/) directory:
 1. Open [`src/Code.gs`](./src/Code.gs) and edit the `DEFAULT_CONFIG` block at the top (lines 23–65):
    - `BUILDING_NAME_EN` / `BUILDING_NAME_JA`: Your building or HOA name (e.g., `Sunrise Condominium` / `サンプルレジデンス`)
    - `TERM_TITLE_EN` / `TERM_TITLE_JA`: Fiscal year or board term label (e.g., `FY2026 (Term 12)`)
-   - `FLOOR_CONFIG`: Define the floors and unit counts for your building (e.g., `{ 7: 8, 6: 11, ... }`).
+   - `FLOOR_CONFIG`: Define floors and units (since v2.5, fully supports **10+ story high-rises, alphanumeric unit numbers, and skipped unit numbers** using numeric `{ 12: 15 }`, array `{ 4: ['401','402','403','405'], PH: ['PH1','PH2'] }`, or object `{ 10: { count: 10, exclude: [4, 9], prefix: 'A-' } }` formats).
 2. Optionally update the matching `APP_CONFIG` block inside [`src/index.html`](./src/index.html) (around line 1226) so offline/demo mode mirrors your exact building layout.
 
 ### Step 2: Configure Board / HOA Admin Accounts (1-to-1 Mapping)
