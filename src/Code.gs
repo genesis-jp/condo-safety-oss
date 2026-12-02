@@ -667,7 +667,7 @@ function togglePublicMap(allow) {
 }
 
 /**
- * 要支援世帯（要声掛け世帯）フラグの管理者事前設定・更新
+ * 要配慮世帯フラグの管理者事前設定・更新
  * Updates pre-registered support-needed flag and note for a unit (Admin only).
  */
 function updateUserSupportFlag(roomNumber, needsSupport, supportNote) {

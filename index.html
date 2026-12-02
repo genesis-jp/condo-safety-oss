@@ -851,7 +851,7 @@
         </div>
 
         <div class="stat-card" style="border-left: 4px solid var(--color-danger);">
-          <div class="stat-card-title" id="kpiTitle4" style="color: var(--color-danger);">救助要請 / 要支援世帯</div>
+          <div class="stat-card-title" id="kpiTitle4" style="color: var(--color-danger);">救助要請 / 要配慮世帯</div>
           <div class="stat-card-value" style="color: var(--color-danger);" id="statDangerCount">0世帯</div>
           <div class="stat-card-footer" id="statEscapeDetail">避難中: 0 / 掲出中: 0 / 在宅無事: 0</div>
         </div>
@@ -887,14 +887,14 @@
             <button class="filter-btn" data-filter="避難中" id="fltEvac">🟣 避難中</button>
             <button class="filter-btn" data-filter="救助要請" id="fltRescue">🆘 救助要請</button>
             <button class="filter-btn" data-filter="未回答" id="fltPending">🟡 未回答</button>
-            <button class="filter-btn hidden" data-filter="要支援世帯" id="fltSupport" style="border-color:#fda4af; color:#be123c; background:#fff1f2;">🤝 要支援(管理者のみ)</button>
+            <button class="filter-btn hidden" data-filter="要配慮世帯" id="fltSupport" style="border-color:#fda4af; color:#be123c; background:#fff1f2;">🤝 要配慮(管理者のみ)</button>
           </div>
 
           <div class="frame-legends" style="flex-wrap:wrap;">
             <div style="border: 2.5px solid #1e3a8a; padding: 0 6px; border-radius: 4px; color: #1e3a8a; background: white;">✉ <span id="legBlueBox">青枠</span></div> <span id="legBlueText">メール登録世帯</span>
             <div style="border: 3px solid #d97706; padding: 0 6px; border-radius: 4px; color: #d97706; background: white;">👑 <span id="legOrangeBox">橙枠</span></div> <span id="legOrangeText">理事・管理者世帯</span>
             <div style="border: 1.5px solid #fca5a5; padding: 0 6px; border-radius: 4px; color: #991b1b; background: #fee2e2;">🆘 <span id="legRescueText">救助要請(発災時)</span></div>
-            <div id="legSupportWrap" style="border: 1.5px solid #e11d48; padding: 0 6px; border-radius: 4px; color: #be123c; background: #fff1f2;">🤝 <span id="legSupportText">要支援・要声掛け(事前登録/非開示)</span></div>
+            <div id="legSupportWrap" style="border: 1.5px solid #e11d48; padding: 0 6px; border-radius: 4px; color: #be123c; background: #fff1f2;">🤝 <span id="legSupportText">要配慮(事前登録/非開示)</span></div>
             <div style="border: 1px solid #cbd5e1; padding: 0 6px; border-radius: 4px; color: #334155; background: #f8fafc;">🚪掲出 / 🔒ドア不可</div>
           </div>
         </div>
@@ -914,10 +914,10 @@
 
           <div style="border-top: 1.5px dashed #fda4af; padding-top: 1rem;">
             <h3 style="color: #be123c; margin-bottom: 0.75rem; display: flex; align-items: center; justify-content: space-between; font-size: 1rem;" id="supportHeader">
-              <span>🤝 事前登録 要支援（要声掛け）世帯【管理者専用】 (0件)</span>
+              <span>🤝 事前登録 要配慮世帯【管理者専用】 (0件)</span>
             </h3>
             <div id="supportList" style="font-size: 0.9rem; color: var(--text-muted);">
-              現在、事前登録された要支援（要声掛け）世帯はありません。
+              現在、事前登録された要配慮世帯はありません。
             </div>
           </div>
         </div>
@@ -938,7 +938,7 @@
           <div style="background: #f8fafc; padding: 0.85rem 1rem; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center;">
             <div>
               <div id="lblPubMapTitle" style="font-weight: bold; font-size: 0.88rem;">一般世帯への全体マップ公開 (閲覧専用)</div>
-              <div id="lblPubMapDesc" style="font-size: 0.74rem; color: var(--text-muted);">ONにすると一般住民も個人情報・メモを除いた全体状況を見られます（要支援世帯情報は一般住民には非開示）。</div>
+              <div id="lblPubMapDesc" style="font-size: 0.74rem; color: var(--text-muted);">ONにすると一般住民も個人情報・メモを除いた全体状況を見られます（要配慮世帯情報は一般住民には非開示）。</div>
             </div>
             <button id="btnTogglePublicView" style="background: #64748b; color: white; border: none; padding: 0.45rem 0.9rem; border-radius: 6px; font-weight: bold; cursor: pointer; font-size:0.82rem;">
               非公開 (管理者のみ)
@@ -985,16 +985,16 @@
       <div id="adminOverrideSection" style="border-top: 1px dashed #cbd5e1; padding-top: 1rem;">
         <div style="background:#fff1f2; border:1px solid #fda4af; border-radius:8px; padding:0.75rem; margin-bottom:0.9rem;">
           <div style="font-weight:800; color:#be123c; font-size:0.86rem; margin-bottom:0.4rem;">
-            <span id="lblSupportPreRegTitle">🤝 要支援世帯（要声掛け世帯）事前設定【管理者専用】</span>
+            <span id="lblSupportPreRegTitle">🤝 要配慮世帯事前設定【管理者専用】</span>
           </div>
           <label style="display:flex; align-items:center; gap:0.45rem; font-size:0.82rem; font-weight:700; cursor:pointer; color:#881337;">
             <input type="checkbox" id="overrideNeedsSupport">
-            <span id="lblOverrideNeedsSupport">この世帯を「要支援（要声掛け）」として事前登録する</span>
+            <span id="lblOverrideNeedsSupport">この世帯を「要配慮」として事前登録する</span>
           </label>
           <input type="text" id="overrideSupportNote" placeholder="例: 高齢単身・エレベーター停止時の移動支援が必要 等" style="width:100%; padding:0.42rem 0.55rem; border:1px solid #fecdd3; border-radius:6px; margin-top:0.4rem; font-size:0.8rem; background:#ffffff;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-top:0.4rem; gap:0.5rem;">
             <span id="lblSupportPrivacyHint" style="font-size:0.7rem; color:#9f1239;">※一般住民の全体状況画面には表示されません</span>
-            <button type="button" id="btnSaveSupportFlag" style="background:#be123c; color:white; border:none; border-radius:5px; padding:0.3rem 0.7rem; font-size:0.75rem; font-weight:700; cursor:pointer;">🤝 要支援設定のみ保存</button>
+            <button type="button" id="btnSaveSupportFlag" style="background:#be123c; color:white; border:none; border-radius:5px; padding:0.3rem 0.7rem; font-size:0.75rem; font-weight:700; cursor:pointer;">🤝 要配慮設定のみ保存</button>
           </div>
         </div>
 
@@ -1239,7 +1239,7 @@
                 <div class="report-kpi-sub" id="repKpiSafeSub">申告世帯総数: 0名</div>
               </div>
               <div class="report-kpi-box" style="border-left:3.5px solid #ef4444;">
-                <div class="report-kpi-label" id="repKpiLbl4">救助要請 / 要支援</div>
+                <div class="report-kpi-label" id="repKpiLbl4">救助要請 / 要配慮</div>
                 <div class="report-kpi-val" id="repKpiDanger" style="color:#dc2626;">0世帯</div>
                 <div class="report-kpi-sub" id="repKpiDangerSub">避難: 0 / ドア掲出: 0 / 在宅無事: 0</div>
               </div>
@@ -1263,7 +1263,7 @@
             <div class="report-bottom-split">
               <div class="report-panel">
                 <div class="report-panel-title" style="color:#dc2626;">
-                  <span id="repSupportTitle">🆘 救助要請・避難中・設備異常 ／ 🤝 事前要支援リスト</span>
+                  <span id="repSupportTitle">🆘 救助要請・避難中・設備異常 ／ 🤝 事前要配慮リスト</span>
                   <span id="repSupportPriorityLbl" style="font-size:7pt; color:#64748b;">優先確認対象</span>
                 </div>
                 <div id="reportSupportTableWrap" style="overflow:hidden;"></div>
@@ -1370,7 +1370,7 @@
         statusSafe: '無事在宅',
         statusDoor: '玄関ドア安否掲出中',
         statusRescue: '救助要請',
-        statusHelp: '要支援',
+        statusHelp: '要配慮',
         statusEvac: '避難中',
         statusPending: '未回答',
         lblStatusSafeRadio: '🟢 無事在宅',
@@ -1397,36 +1397,36 @@
         kpiTitle2: '回答状況 (世帯)',
         kpiTitle3: '無事在宅人数・無事在宅率 (人数ベース)',
         kpiTitle4: '救助要請世帯',
-        kpiTitle4Admin: '救助要請 / 要支援',
+        kpiTitle4Admin: '救助要請 / 要配慮',
         kpiTitle5: 'ライフライン・設備異常',
         lblKpiPower: '停電',
         lblKpiWater: '断水',
         lblKpiDoorStuck: 'ドア不可',
         lblKpiOtherIssue: 'その他',
         kpiFooter5: '世帯申告および巡回確認の集計',
-        mapClickHintAdmin: '💡 部屋マスをクリックすると詳細確認・<strong>管理者による代行入力・要支援事前設定<\/strong>ができます',
-        mapClickHintPublic: '💡 部屋マスをクリックすると安否ステータスを確認できます（個人メモ・要支援情報は保護されています）',
+        mapClickHintAdmin: '💡 部屋マスをクリックすると詳細確認・<strong>管理者による代行入力・要配慮事前設定<\/strong>ができます',
+        mapClickHintPublic: '💡 部屋マスをクリックすると安否ステータスを確認できます（個人メモ・要配慮情報は保護されています）',
         fltAll: 'すべて',
         fltSafe: '🟢 無事在宅',
         fltDoor: '🚪 玄関ドア掲出中',
         fltEvac: '🟣 避難中',
         fltRescue: '🆘 救助要請',
         fltPending: '🟡 未回答',
-        fltSupport: '🤝 要支援(管理者のみ)',
+        fltSupport: '🤝 要配慮(管理者のみ)',
         legBlueBox: '青枠',
         legBlueText: 'メール登録世帯',
         legOrangeBox: '橙枠',
         legOrangeText: '理事・管理者世帯',
         legRescueText: '救助要請(発災時)',
-        legSupportText: '要支援・要声掛け(事前登録/非開示)',
-        supportEmpty: '現在、救助要請・要支援・避難中の世帯はありません。',
+        legSupportText: '要配慮(事前登録/非開示)',
+        supportEmpty: '現在、救助要請・要配慮・避難中の世帯はありません。',
         settingsCardHeading: '⚙️ システム設定 & 訓練コントロール',
         lblSysModeTitle: 'システム動作モード',
         lblSysModeDesc: '訓練時は「訓練モード」バッジを付与して記録します。',
         btnTrainingActive: '訓練モード中',
         btnEmergencyActive: '🚨 災害本稼働中',
         lblPubMapTitle: '一般世帯への全体マップ公開 (閲覧専用)',
-        lblPubMapDesc: 'ONにすると一般住民も個人情報・メモを除いた全体状況を見られます（要支援世帯情報は一般住民には非開示）。',
+        lblPubMapDesc: 'ONにすると一般住民も個人情報・メモを除いた全体状況を見られます（要配慮世帯情報は一般住民には非開示）。',
         btnPubMapOn: '公開中 (マスク表示)',
         btnPubMapOff: '非公開 (管理者のみ)',
         lblAnnouncementInput: '住民へ配信するお知らせ・本部メモ',
@@ -1437,11 +1437,11 @@
         lblModalRole: '区分・権限:',
         lblModalEmail: '連絡用メール:',
         lblModalUpdated: '最終更新日時:',
-        lblSupportPreRegTitle: '🤝 要支援世帯（要声掛け世帯）事前設定【管理者専用】',
-        lblOverrideNeedsSupport: 'この世帯を「要支援（要声掛け）」として事前登録する',
+        lblSupportPreRegTitle: '🤝 要配慮世帯事前設定【管理者専用】',
+        lblOverrideNeedsSupport: 'この世帯を「要配慮」として事前登録する',
         phSupportNote: '例: 高齢単身・エレベーター停止時の移動支援が必要 等',
         lblSupportPrivacyHint: '※一般住民の全体状況画面には表示されません',
-        btnSaveSupportFlag: '🤝 要支援設定のみ保存',
+        btnSaveSupportFlag: '🤝 要配慮設定のみ保存',
         lblOverrideSectionTitle: '✏️ 管理者による安否代行入力・上書き',
         lblOverrideStatus: '安否ステータス',
         lblOvSafe: '🟢無事在宅',
@@ -1499,7 +1499,7 @@
         repKpiLbl1: 'メール登録世帯',
         repKpiLbl2: '安否回答率 (世帯)',
         repKpiLbl3: '無事在宅人数',
-        repKpiLbl4: '救助要請 / 要支援',
+        repKpiLbl4: '救助要請 / 要配慮',
         repKpiLbl5: 'ライフライン異常',
         repKpiLifelineSub: '各戸申告・巡回確認計',
         repMapLegend: '【凡例】🟢無事在宅 🟣避難中 🆘救助要請 🟡未回答 ｜ 🚪掲出 🔒ドア不可 ⚠️その他 ✉青枠 👑橙枠 [代]',
@@ -1921,7 +1921,7 @@
             isAdmin: isAdmin,
             hasRegisteredEmail: hasReg,
             needsSupport: (room === '102' || room === '208'),
-            supportNote: room === '102' ? '高齢単身世帯（要声掛け）' : (room === '208' ? '車椅子利用・階段介助が必要' : '')
+            supportNote: room === '102' ? '高齢単身世帯' : (room === '208' ? '車椅子利用・階段介助が必要' : '')
           });
         }
       }
@@ -2894,7 +2894,7 @@
       }
       alert(state.lang === 'en'
         ? 'Updated Support-Needed flag for Unit ' + roomNum + ' (Admin-only).'
-        : roomNum + '号室の要支援（要声掛け）設定を保存しました（管理者のみ閲覧可）。');
+        : roomNum + '号室の要配慮設定を保存しました（管理者のみ閲覧可）。');
     }
 
     function saveAdminOverride() {
@@ -2998,7 +2998,7 @@
           updatedBy = isEn ? 'Admin Proxy (Unit 401 Verified)' : '管理者代行 (401号室・パスキー認証済)';
           memo = isEn
             ? '[Admin Proxy] Checked pre-registered support unit via intercom. Safe at home; needs water.'
-            : '【管理者代行】要支援事前登録世帯をインターホン確認。無事在宅だが飲料水支援を希望。';
+            : '【管理者代行】要配慮事前登録世帯をインターホン確認。無事在宅だが飲料水支援を希望。';
         } else if (u.roomNumber === '205' || u.roomNumber === '310' || u.roomNumber === '504') {
           status = '無事在宅';
           isDoorTag = true;
@@ -3232,7 +3232,7 @@
       document.getElementById('adminBottomGrid').classList.toggle('hidden', !isFullAdmin);
       document.getElementById('fltSupport').classList.toggle('hidden', !isFullAdmin);
       document.getElementById('legSupportWrap').classList.toggle('hidden', !isFullAdmin);
-      if (!isFullAdmin && state.currentFilter === '要支援世帯') {
+      if (!isFullAdmin && state.currentFilter === '要配慮世帯') {
         state.currentFilter = 'all';
       }
       document.getElementById('dashboardModeSub').innerText = isFullAdmin ? t('modeSubAdmin') : t('modeSubPublic');
@@ -3262,7 +3262,7 @@
 
       document.getElementById('kpiTitle4').innerText = isFullAdmin ? t('kpiTitle4Admin') : t('kpiTitle4');
       document.getElementById('statDangerCount').innerText = isFullAdmin
-        ? (isEn ? ('Rescue ' + m.rescueHouseholds + ' / Supp ' + m.supportCount) : ('救助 ' + m.rescueHouseholds + ' / 要支援 ' + m.supportCount))
+        ? (isEn ? ('Rescue ' + m.rescueHouseholds + ' / Supp ' + m.supportCount) : ('救助 ' + m.rescueHouseholds + ' / 要配慮 ' + m.supportCount))
         : (isEn ? (m.rescueHouseholds + ' Units') : (m.rescueHouseholds + '世帯'));
       document.getElementById('statEscapeDetail').innerText = isEn
         ? ('Evac: ' + m.escapeHouseholds + ' / DoorTag: ' + m.doorTagHouseholds + ' / Safe: ' + m.safeHouseholds)
@@ -3307,7 +3307,7 @@
           var stLabel = translateStatusLabel(item.ans.safetyStatus);
           var proxyLabel = item.ans.isProxy ? (isEn ? ' [Admin Proxy]' : ' [管理者代行]') : '';
           var preSupportBadge = (isFullAdmin && item.user.needsSupport)
-            ? ' <span style="background:#ffe4e6; color:#be123c; border:1px solid #fda4af; padding:1px 5px; border-radius:4px; font-size:0.7rem; font-weight:800;">🤝' + (isEn ? 'Pre-Reg Support' : '事前要支援') + '<\/span>'
+            ? ' <span style="background:#ffe4e6; color:#be123c; border:1px solid #fda4af; padding:1px 5px; border-radius:4px; font-size:0.7rem; font-weight:800;">🤝' + (isEn ? 'Pre-Reg Support' : '事前要配慮') + '<\/span>'
             : '';
           var doorStuckBadge = item.ans.isDoorStuck
             ? ' <span style="background:#ffedd5; color:#9a3412; border:1px solid #fdba74; padding:1px 5px; border-radius:4px; font-size:0.7rem; font-weight:800;">🔒' + (isEn ? 'Door Jammed' : 'ドア開かず') + '<\/span>'
@@ -3332,12 +3332,12 @@
       var supportList = document.getElementById('supportList');
       document.getElementById('supportHeader').innerHTML = isEn
         ? '<span>🤝 Pre-Registered Support Units [Admin Only] (' + m.supportCount + ')<\/span>'
-        : '<span>🤝 事前登録 要支援（要声掛け）世帯【管理者専用】 (' + m.supportCount + '件)<\/span>';
+        : '<span>🤝 事前登録 要配慮世帯【管理者専用】 (' + m.supportCount + '件)<\/span>';
 
       if (!isFullAdmin || m.supportListAll.length === 0) {
         supportList.innerText = isEn
           ? 'No pre-registered support-needed units.'
-          : '現在、事前登録された要支援（要声掛け）世帯はありません。';
+          : '現在、事前登録された要配慮世帯はありません。';
       } else {
         supportList.innerHTML = '';
         m.supportListAll.forEach(function(item) {
@@ -3353,7 +3353,7 @@
           div.style.cursor = 'pointer';
           div.onclick = function() { openRoomModal(item.user, item.ans); };
           var unitTitle = isEn ? ('Unit ' + item.user.roomNumber) : (item.user.roomNumber + '号室');
-          var preBadge = isEn ? '🤝 Pre-Reg Support' : '🤝 事前要支援';
+          var preBadge = isEn ? '🤝 Pre-Reg Support' : '🤝 事前要配慮';
           var rescueTag = isRescueToo
             ? ' <span style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; padding:1px 5px; border-radius:4px; font-size:0.7rem; font-weight:800;">🆘' + translateStatusLabel(curSt) + '<\/span>'
             : '';
@@ -3363,7 +3363,7 @@
               '<strong>' + unitTitle + ' — <span style="color:#be123c;">' + preBadge + '<\/span>' + rescueTag + '<\/strong>' +
               '<span style="font-size:0.75rem; font-weight:700; color:' + (curSt === '未回答' ? '#b45309' : (isRescueToo ? '#dc2626' : '#0f766e')) + ';">' + stText + '<\/span>' +
             '<\/div>' +
-            '<div style="font-size:0.8rem; color:#881337; margin-top:0.25rem;">' + (item.user.supportNote || (isEn ? 'Welfare check required' : '要声掛け対象')) + '<\/div>';
+            '<div style="font-size:0.8rem; color:#881337; margin-top:0.25rem;">' + (item.user.supportNote || (isEn ? 'Welfare check required' : '要配慮対象')) + '<\/div>';
           supportList.appendChild(div);
         });
       }
@@ -3402,7 +3402,7 @@
           var rawStatus = ans ? ans.safetyStatus : '未回答';
           var status = rawStatus === '無事' ? '無事在宅' : (rawStatus === '要支援' ? '救助要請' : rawStatus);
 
-          if (state.currentFilter === '要支援世帯') {
+          if (state.currentFilter === '要配慮世帯') {
             if (!(isFullAdmin && u.needsSupport)) return;
           } else if (state.currentFilter === '玄関ドア安否掲出中') {
             if (!(ans && (ans.isDoorTag || rawStatus === '玄関ドア安否掲出中'))) return;
@@ -3537,7 +3537,7 @@
 
       document.getElementById('repKpiDanger').innerText = isEn
         ? ('Rescue ' + m.rescueHouseholds + ' / Supp ' + m.supportCount)
-        : ('救助 ' + m.rescueHouseholds + ' / 要支援 ' + m.supportCount);
+        : ('救助 ' + m.rescueHouseholds + ' / 要配慮 ' + m.supportCount);
       document.getElementById('repKpiDangerSub').innerText = isEn
         ? ('Evac: ' + m.escapeHouseholds + ' / DoorTag: ' + m.doorTagHouseholds + ' / Safe: ' + m.safeHouseholds)
         : ('避難: ' + m.escapeHouseholds + ' / 掲出: ' + m.doorTagHouseholds + ' / 在宅無事: ' + m.safeHouseholds);
@@ -3586,7 +3586,7 @@
           if (u.isAdmin) cell.className += ' is-admin';
           else if (u.hasRegisteredEmail) cell.className += ' has-email';
 
-          // [v2.2 プライバシー保護] 印刷・PDF出力時はフロアマップ上で部屋番号を表示し、要支援(🤝)バッジのみ非表示にする
+          // [v2.2 プライバシー保護] 印刷・PDF出力時はフロアマップ上で部屋番号を表示し、要配慮(🤝)バッジのみ非表示にする
           var icon = (u.isAdmin ? '👑' : (u.hasRegisteredEmail ? '✉' : ''));
           var pTag = (ans && ans.isProxy) ? (isEn ? '[P]' : '[代]') : '';
           var extraIcons = (ans && (ans.isDoorTag || rawSt === '玄関ドア安否掲出中') ? '🚪' : '') + (ans && ans.isDoorStuck ? '🔒' : '') + (ans && ans.isOtherIssue ? '⚠️' : '');
@@ -3608,7 +3608,7 @@
       var wrap = document.getElementById('reportSupportTableWrap');
       document.getElementById('repSupportTitle').innerText = isEn
         ? ('🆘 Emergency (' + m.dangerList.length + ') / 🤝 Pre-Reg Support (' + m.supportListAll.length + ')')
-        : ('🆘 救助要請・設備異常 (' + m.dangerList.length + '件) ／ 🤝 事前要支援 (' + m.supportListAll.length + '件)');
+        : ('🆘 救助要請・設備異常 (' + m.dangerList.length + '件) ／ 🤝 事前要配慮 (' + m.supportListAll.length + '件)');
 
       var html = '';
       // Section 1: Emergency (Rescue Request / Evacuated / Door Stuck / Other Issue)
@@ -3639,7 +3639,7 @@
 
       // Section 2: Pre-Registered Support Units (Privacy Masked in Print/PDF)
       html += '<div style="font-size:7.2pt; font-weight:800; color:#be123c; margin:4px 0 3px; border-top:1px dashed #fda4af; padding-top:4px;">' +
-        (isEn ? '🤝 Pre-Registered Support Units [Privacy Protected: Unit# Masked in PDF]' : '🤝 事前登録 要支援（要声掛け）世帯【プライバシー配慮：印刷時は部屋番号マスク】') +
+        (isEn ? '🤝 Pre-Registered Support Units [Privacy Protected: Unit# Masked in PDF]' : '🤝 事前登録 要配慮世帯【プライバシー配慮：印刷時は部屋番号マスク】') +
         '<\/div>';
       if (m.supportListAll.length === 0) {
         html += '<div style="padding:4px 6px; color:#64748b; font-size:7.5pt;">' +
@@ -3647,7 +3647,7 @@
       } else {
         html += isEn
           ? '<table class="report-table"><thead><tr><th style="width:48px;">Unit<\/th><th style="width:92px;">Current Status<\/th><th style="width:46px;">Safe<\/th><th>Support Note<\/th><\/tr><\/thead><tbody>'
-          : '<table class="report-table"><thead><tr><th style="width:48px;">部屋<\/th><th style="width:98px;">現在状況<\/th><th style="width:46px;">在宅<\/th><th>要声掛けメモ<\/th><\/tr><\/thead><tbody>';
+          : '<table class="report-table"><thead><tr><th style="width:48px;">部屋<\/th><th style="width:98px;">現在状況<\/th><th style="width:46px;">在宅<\/th><th>要配慮メモ<\/th><\/tr><\/thead><tbody>';
         m.supportListAll.forEach(function(item) {
           var ans = item.ans;
           var curSt = ans ? ans.safetyStatus : '未回答';
@@ -3659,7 +3659,7 @@
             '<td><strong>' + maskedRoomLabel + '<\/strong><\/td>' +
             '<td style="color:' + (isRescToo ? '#dc2626' : '#be123c') + '; font-weight:800;">🤝 ' + stBadge + extra + '<\/td>' +
             '<td>' + (ans ? (ans.safeCount + '/' + ans.memberCount) : (isEn ? 'Pending' : '未回答')) + '<\/td>' +
-            '<td>' + (item.user.supportNote || (isEn ? 'Welfare check' : '要声掛け対象')) + '<\/td>' +
+            '<td>' + (item.user.supportNote || (isEn ? 'Welfare check' : '要配慮対象')) + '<\/td>' +
           '<\/tr>';
         });
         html += '<\/tbody><\/table>';
