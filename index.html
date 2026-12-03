@@ -1950,6 +1950,247 @@
       return (typeof google === 'undefined' || !google.script || !google.script.run);
     }
 
+    /* ============================================================================
+     * [v2.5.1] 通信の安定化（スマホで複数Googleアカウントにログインしている場合の競合対策）
+     * - すべてのサーバー呼び出しを gasCall() 経由にし、失敗・無応答(15秒)を検知して自動再試行
+     * - 安否回答は端末の「未送信キュー」に保存し、サーバー保存が確認できるまで自動再送
+     * - 通信できない場合は利用者に対処方法（LINEから開き直す／シークレットタブ等）を案内
+     * ============================================================================ */
+    var GAS_CALL_TIMEOUT_MS = 15000;
+    var GAS_CALL_MAX_RETRY = 2;
+    var PENDING_ANSWERS_KEY = 'condo_oss_pending_answers';
+    var PENDING_RETRY_INTERVAL_MS = 30000;
+    var pendingRetryTimer = null;
+    var pendingFlushInFlight = false;
+    var connectionNoticeOpen = false;
+
+    function gasCall(fnName, args, opts) {
+      opts = opts || {};
+      var retries = (typeof opts.retries === 'number') ? opts.retries : GAS_CALL_MAX_RETRY;
+      var timeoutMs = opts.timeoutMs || GAS_CALL_TIMEOUT_MS;
+      var attempt = 0;
+      var finished = false;
+
+      function finishSuccess(res) {
+        if (finished) return;
+        finished = true;
+        hideConnectionBanner();
+        if (opts.onSuccess) opts.onSuccess(res);
+      }
+      function finishFailure(err) {
+        if (finished) return;
+        finished = true;
+        try { console.warn('[gasCall] ' + fnName + ' failed:', err); } catch (e) {}
+        if (opts.onFailure) opts.onFailure(err);
+        if (!opts.silent) showConnectionTroubleNotice(err);
+      }
+      function run() {
+        attempt++;
+        var settled = false;
+        var timer = setTimeout(function() {
+          if (settled) return;
+          settled = true;
+          handleAttemptFailure(new Error('TIMEOUT: サーバーから' + Math.round(timeoutMs / 1000) + '秒以上応答がありません'));
+        }, timeoutMs);
+        try {
+          var runner = google.script.run
+            .withSuccessHandler(function(res) {
+              clearTimeout(timer);
+              settled = true;
+              // 無応答判定の後に遅れて成功が返ってきた場合も成功として扱う
+              finishSuccess(res);
+            })
+            .withFailureHandler(function(err) {
+              clearTimeout(timer);
+              if (settled) return;
+              settled = true;
+              handleAttemptFailure(err);
+            });
+          runner[fnName].apply(runner, args || []);
+        } catch (e) {
+          clearTimeout(timer);
+          if (!settled) {
+            settled = true;
+            handleAttemptFailure(e);
+          }
+        }
+      }
+      function handleAttemptFailure(err) {
+        if (finished) return;
+        if (attempt <= retries) {
+          setTimeout(function() { if (!finished) run(); }, 1500 * attempt);
+          return;
+        }
+        finishFailure(err);
+      }
+      run();
+    }
+
+    function ensureConnectionUi() {
+      if (document.getElementById('connTroubleModal')) return;
+      var style = document.createElement('style');
+      style.textContent =
+        '#connTroubleModal{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;}' +
+        '#connTroubleModal.hidden{display:none;}' +
+        '#connTroubleModal .ctm-box{background:#fff;color:#222;max-width:440px;width:100%;border-radius:12px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.3);font-size:15px;line-height:1.6;max-height:90vh;overflow:auto;}' +
+        '#connTroubleModal h3{margin:0 0 8px;font-size:17px;color:#c2410c;}' +
+        '#connTroubleModal ol{margin:8px 0 8px 1.2em;padding:0;}' +
+        '#connTroubleModal .ctm-detail{font-size:12px;color:#888;word-break:break-all;margin-top:8px;}' +
+        '#connTroubleModal button{margin-top:12px;width:100%;padding:12px;border:0;border-radius:8px;background:#ea580c;color:#fff;font-size:16px;font-weight:bold;}' +
+        '#connBanner{position:fixed;left:0;right:0;bottom:0;z-index:99998;background:#c2410c;color:#fff;padding:10px 14px;font-size:14px;display:flex;gap:8px;align-items:center;justify-content:space-between;}' +
+        '#connBanner.hidden{display:none;}' +
+        '#connBanner button{background:#fff;color:#c2410c;border:0;border-radius:6px;padding:6px 10px;font-weight:bold;white-space:nowrap;}';
+      document.head.appendChild(style);
+
+      var modal = document.createElement('div');
+      modal.id = 'connTroubleModal';
+      modal.className = 'hidden';
+      modal.innerHTML = '<div class="ctm-box" role="alertdialog" aria-modal="true">' +
+        '<h3 id="connTroubleTitle"></h3><div id="connTroubleBody"></div>' +
+        '<div class="ctm-detail" id="connTroubleDetail"></div>' +
+        '<button type="button" id="connTroubleClose"></button></div>';
+      document.body.appendChild(modal);
+      document.getElementById('connTroubleClose').onclick = function() {
+        modal.classList.add('hidden');
+        connectionNoticeOpen = false;
+      };
+
+      var banner = document.createElement('div');
+      banner.id = 'connBanner';
+      banner.className = 'hidden';
+      banner.innerHTML = '<span id="connBannerText"></span><button type="button" id="connBannerRetry"></button>';
+      document.body.appendChild(banner);
+      document.getElementById('connBannerRetry').onclick = function() {
+        flushPendingAnswers(true);
+        fetchInitialData();
+      };
+    }
+
+    function showConnectionTroubleNotice(err) {
+      ensureConnectionUi();
+      if (connectionNoticeOpen) return;
+      connectionNoticeOpen = true;
+      var en = (state.lang === 'en');
+      document.getElementById('connTroubleTitle').innerText = en
+        ? 'Could not connect to the server'
+        : 'サーバーと通信できませんでした';
+      document.getElementById('connTroubleBody').innerHTML = en
+        ? 'Your answer is saved on this phone and will be <b>re-sent automatically</b> when the connection recovers.<br>' +
+          'This often happens when the browser is signed in to <b>multiple Google accounts</b>. Please try:' +
+          '<ol><li>Open the link again from <b>LINE</b> (LINE in-app browser)</li>' +
+          '<li>Open it in a <b>private / incognito tab</b></li>' +
+          '<li>Wait a moment and reload the page</li></ol>' +
+          'If it still fails, please report your status to the disaster HQ by phone or in person.'
+        : '入力内容はこの端末に保存済みです。通信が回復すると<b>自動で再送</b>します。<br>' +
+          'スマホのブラウザで<b>複数のGoogleアカウントにログイン</b>していると起きやすい症状です。次をお試しください。' +
+          '<ol><li><b>LINE</b>のトーク内のリンクから開き直す（LINEのブラウザで開く）</li>' +
+          '<li><b>シークレット（プライベート）タブ</b>で開く</li>' +
+          '<li>少し待ってからページを再読み込みする</li></ol>' +
+          'それでも送れない場合は、防災本部へ電話または直接お知らせください。';
+      document.getElementById('connTroubleDetail').innerText = (en ? 'Detail: ' : '詳細: ') + (err && err.message ? err.message : String(err || ''));
+      document.getElementById('connTroubleClose').innerText = en ? 'Close' : '閉じる';
+      document.getElementById('connTroubleModal').classList.remove('hidden');
+    }
+
+    function showConnectionBanner(message) {
+      ensureConnectionUi();
+      document.getElementById('connBannerText').innerText = message;
+      document.getElementById('connBannerRetry').innerText = (state.lang === 'en') ? 'Retry' : '再送信';
+      document.getElementById('connBanner').classList.remove('hidden');
+    }
+
+    function hideConnectionBanner() {
+      if (getPendingAnswers && Object.keys(getPendingAnswers()).length > 0) return;
+      var b = document.getElementById('connBanner');
+      if (b) b.classList.add('hidden');
+    }
+
+    function getPendingAnswers() {
+      try { return JSON.parse(localStorage.getItem(PENDING_ANSWERS_KEY) || '{}') || {}; } catch (e) { return {}; }
+    }
+
+    function setPendingAnswers(map) {
+      try { localStorage.setItem(PENDING_ANSWERS_KEY, JSON.stringify(map || {})); } catch (e) {}
+    }
+
+    function updatePendingBanner() {
+      var count = Object.keys(getPendingAnswers()).length;
+      if (count > 0) {
+        showConnectionBanner(state.lang === 'en'
+          ? count + ' unsent answer(s) saved on this phone. Retrying automatically...'
+          : '未送信の安否回答が' + count + '件あります（自動で再送中）');
+        if (!pendingRetryTimer) {
+          pendingRetryTimer = setInterval(function() { flushPendingAnswers(false); }, PENDING_RETRY_INTERVAL_MS);
+        }
+      } else {
+        if (pendingRetryTimer) { clearInterval(pendingRetryTimer); pendingRetryTimer = null; }
+        var b = document.getElementById('connBanner');
+        if (b) b.classList.add('hidden');
+      }
+    }
+
+    /**
+     * 安否回答をサーバーへ送信する（未送信キュー経由）。
+     * 送信前に端末へ保存し、サーバーの保存完了を確認してからキューから外す。
+     */
+    function sendSafetyAnswer(payload, callbacks) {
+      callbacks = callbacks || {};
+      if (!payload.clientSubmissionId) {
+        payload.clientSubmissionId = String(payload.roomNumber) + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+      }
+      var pending = getPendingAnswers();
+      pending[payload.roomNumber] = payload;
+      setPendingAnswers(pending);
+
+      gasCall('submitSafetyAnswer', [payload], {
+        silent: !!callbacks.silent,
+        onSuccess: function(res) {
+          if (res && res.success === false) {
+            updatePendingBanner();
+            if (callbacks.onFailure) callbacks.onFailure(new Error(res.error || 'SAVE_FAILED'));
+            return;
+          }
+          var latest = getPendingAnswers();
+          // 送信中に同じ部屋の新しい回答が入っていたら、そちらは残す
+          if (latest[payload.roomNumber] && latest[payload.roomNumber].clientSubmissionId === payload.clientSubmissionId) {
+            delete latest[payload.roomNumber];
+            setPendingAnswers(latest);
+          }
+          updatePendingBanner();
+          if (callbacks.onSuccess) callbacks.onSuccess(res);
+        },
+        onFailure: function(err) {
+          updatePendingBanner();
+          if (callbacks.onFailure) callbacks.onFailure(err);
+        }
+      });
+    }
+
+    function flushPendingAnswers(showNotice) {
+      if (isStandaloneDemoEnv() || pendingFlushInFlight) return;
+      var pending = getPendingAnswers();
+      var rooms = Object.keys(pending);
+      if (rooms.length === 0) { updatePendingBanner(); return; }
+      pendingFlushInFlight = true;
+      var remaining = rooms.length;
+      rooms.forEach(function(room) {
+        sendSafetyAnswer(pending[room], {
+          silent: !showNotice,
+          onSuccess: function() { if (--remaining === 0) pendingFlushInFlight = false; },
+          onFailure: function() { if (--remaining === 0) pendingFlushInFlight = false; }
+        });
+      });
+    }
+
+    function applyPendingAnswersToState() {
+      var pending = getPendingAnswers();
+      Object.keys(pending).forEach(function(room) {
+        state.safetyAnswers[room] = pending[room];
+      });
+    }
+
+    window.addEventListener('online', function() { flushPendingAnswers(false); });
+
     function loadSavedState() {
       try {
         var savedAns = localStorage.getItem('condo_oss_answers');
@@ -2017,7 +2258,7 @@
       } catch (e) {}
 
       if (!isStandaloneDemoEnv()) {
-        google.script.run.recordAuditLog(entry);
+        gasCall('recordAuditLog', [entry], { silent: true, retries: 1 });
       }
     }
 
@@ -2406,7 +2647,7 @@
         saveState();
         render();
         if (!isStandaloneDemoEnv()) {
-          google.script.run.updateTermAndAdminConfig(state.termTitle, ADMIN_ROOM_TO_EMAIL);
+          gasCall('updateTermAndAdminConfig', [state.termTitle, ADMIN_ROOM_TO_EMAIL]);
         }
         document.getElementById('termModal').classList.add('hidden');
         alert(state.lang === 'en'
@@ -2430,7 +2671,7 @@
         saveState();
         render();
         if (!isStandaloneDemoEnv()) {
-          google.script.run.toggleTrainingMode(state.isTrainingMode);
+          gasCall('toggleTrainingMode', [state.isTrainingMode]);
         }
       };
 
@@ -2440,7 +2681,7 @@
         saveState();
         render();
         if (!isStandaloneDemoEnv()) {
-          google.script.run.togglePublicMap(state.allowResidentPublicMap);
+          gasCall('togglePublicMap', [state.allowResidentPublicMap]);
         }
       };
 
@@ -2451,7 +2692,7 @@
         saveState();
         alert(state.lang === 'en' ? 'Announcement updated.' : '住民向けお知らせメッセージを更新しました。');
         if (!isStandaloneDemoEnv()) {
-          google.script.run.updateAnnouncement(msg);
+          gasCall('updateAnnouncement', [msg]);
         }
       };
 
@@ -2470,7 +2711,9 @@
           saveState();
           renderAdminDashboard();
           if (!isStandaloneDemoEnv()) {
-            google.script.run.resetAllAnswers();
+            setPendingAnswers({});
+            updatePendingBanner();
+            gasCall('resetAllAnswers', []);
           }
         }
       };
@@ -2494,7 +2737,7 @@
 
     function fetchInitialData() {
       if (isStandaloneDemoEnv()) return;
-      google.script.run.withSuccessHandler(function(res) {
+      gasCall('getInitialData', [], { silent: true, onSuccess: function(res) {
         if (res && res.success) {
           if (res.users && res.users.length > 0) state.users = res.users;
           if (res.safetyAnswers) state.safetyAnswers = res.safetyAnswers;
@@ -2502,9 +2745,19 @@
           if (typeof res.isTrainingMode !== 'undefined') state.isTrainingMode = res.isTrainingMode;
           if (typeof res.allowResidentPublicMap === 'boolean') state.allowResidentPublicMap = res.allowResidentPublicMap;
           if (res.announcement) state.announcement = res.announcement;
+          // 未送信の回答はサーバーの値より優先して表示し、再送する
+          applyPendingAnswersToState();
           render();
+          flushPendingAnswers(false);
         }
-      }).getInitialData();
+      }, onFailure: function(err) {
+        applyPendingAnswersToState();
+        render();
+        showConnectionBanner(state.lang === 'en'
+          ? 'Could not load the latest data. Showing data saved on this phone.'
+          : '最新データを読み込めませんでした（この端末の保存データを表示中）');
+        showConnectionTroubleNotice(err);
+      } });
     }
 
     function loginAsResident(roomNumber, pinCode) {
@@ -2610,7 +2863,7 @@
               if (pkRes.ok && pkRes.credentialId) {
                 saveDevicePasskey(res.email, res.roomNumber, pkRes.credentialId);
                 if (pkRes.mode === 'create') {
-                  google.script.run.registerAdminPasskey(res.email, res.roomNumber, pkRes.credentialId);
+                  gasCall('registerAdminPasskey', [res.email, res.roomNumber, pkRes.credentialId], { silent: true });
                 }
               }
               finalizeAdminLogin(res.roomNumber, res.email);
@@ -2719,11 +2972,17 @@
             if (pkRes.ok) {
               saveDevicePasskey(res.email, res.roomNumber, pkRes.credentialId);
               if (pkRes.mode === 'create') {
-                google.script.run.withSuccessHandler(function() {
+                google.script.run.withFailureHandler(function(err) {
+                  errBox.innerText = '🚫 パスキー登録の通信に失敗しました: ' + (err && err.message ? err.message : String(err)) + '（LINEから開き直すか、シークレットタブでお試しください）';
+                  errBox.classList.remove('hidden');
+                }).withSuccessHandler(function() {
                   finalizeAdminLogin(res.roomNumber, res.email);
                 }).registerAdminPasskey(res.email, res.roomNumber, pkRes.credentialId);
               } else {
-                google.script.run.withSuccessHandler(function(vRes) {
+                google.script.run.withFailureHandler(function(err) {
+                  errBox.innerText = '🚫 パスキー照合の通信に失敗しました: ' + (err && err.message ? err.message : String(err)) + '（LINEから開き直すか、シークレットタブでお試しください）';
+                  errBox.classList.remove('hidden');
+                }).withSuccessHandler(function(vRes) {
                   if (vRes && vRes.verified) {
                     finalizeAdminLogin(res.roomNumber, res.email);
                   } else {
@@ -2860,14 +3119,42 @@
       state.safetyAnswers[payload.roomNumber] = payload;
       saveState();
       writeAuditLog('RESIDENT_SUBMIT_ANSWER', payload.updatedBy, payload.roomNumber, 'Status:' + status + ' Safe:' + safeCount + '/' + memberCount);
-      alert(state.lang === 'en'
-        ? 'Safety report submitted for Unit ' + payload.roomNumber + '. Thank you.'
-        : payload.roomNumber + '号室の安否状況を登録しました。ご協力ありがとうございます。');
       render();
 
-      if (!isStandaloneDemoEnv()) {
-        google.script.run.submitSafetyAnswer(payload);
+      var doneMsg = state.lang === 'en'
+        ? 'Safety report submitted for Unit ' + payload.roomNumber + '. Thank you.'
+        : payload.roomNumber + '号室の安否状況を登録しました。ご協力ありがとうございます。';
+
+      if (isStandaloneDemoEnv()) {
+        alert(doneMsg);
+        return;
       }
+
+      var answerFormEl = document.getElementById('answerForm');
+      var submitBtn = answerFormEl ? answerFormEl.querySelector('button[type="submit"], input[type="submit"], button:not([type])') : null;
+      if (submitBtn && submitBtn.disabled) return;
+      var submitBtnLabel = submitBtn ? submitBtn.innerText : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerText = state.lang === 'en' ? 'Sending...' : '送信中…';
+      }
+      function restoreSubmitBtn() {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerText = submitBtnLabel;
+        }
+      }
+
+      sendSafetyAnswer(payload, {
+        onSuccess: function() {
+          restoreSubmitBtn();
+          alert(doneMsg);
+        },
+        onFailure: function() {
+          restoreSubmitBtn();
+          // 案内モーダル（gasCall が表示）で「端末に保存済み・自動再送」を伝える
+        }
+      });
     }
 
     function saveSupportFlagOnly() {
@@ -2889,12 +3176,20 @@
       writeAuditLog('ADMIN_UPDATE_SUPPORT_FLAG', actorStr, roomNum, 'needsSupport=' + needsSupport + ' note=' + supportNote);
       document.getElementById('roomModal').classList.add('hidden');
       renderAdminDashboard();
-      if (!isStandaloneDemoEnv()) {
-        google.script.run.updateUserSupportFlag(roomNum, needsSupport, supportNote);
-      }
-      alert(state.lang === 'en'
+      var supportDoneMsg = state.lang === 'en'
         ? 'Updated Support-Needed flag for Unit ' + roomNum + ' (Admin-only).'
-        : roomNum + '号室の要配慮設定を保存しました（管理者のみ閲覧可）。');
+        : roomNum + '号室の要配慮設定を保存しました（管理者のみ閲覧可）。';
+      if (!isStandaloneDemoEnv()) {
+        gasCall('updateUserSupportFlag', [roomNum, needsSupport, supportNote], {
+          silent: true,
+          onSuccess: function() { alert(supportDoneMsg); },
+          onFailure: function(err) {
+            alert('保存エラー: ' + (err && err.message ? err.message : err));
+          }
+        });
+      } else {
+        alert(supportDoneMsg);
+      }
     }
 
     function saveAdminOverride() {
@@ -2915,7 +3210,7 @@
         targetUser.supportNote = supportNote;
       }
       if (!isStandaloneDemoEnv()) {
-        google.script.run.updateUserSupportFlag(roomNum, needsSupport, supportNote);
+        gasCall('updateUserSupportFlag', [roomNum, needsSupport, supportNote]);
       }
 
       if (status === '未回答') {
@@ -2962,7 +3257,7 @@
       renderAdminDashboard();
 
       if (!isStandaloneDemoEnv()) {
-        google.script.run.submitSafetyAnswer(payload);
+        sendSafetyAnswer(payload);
       }
     }
 

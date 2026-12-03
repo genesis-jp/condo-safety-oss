@@ -585,9 +585,22 @@ function verifyAdminOtp(email, otpInput) {
  * Saves or updates a household's safety status (supports both resident self-report and admin proxy override).
  */
 function submitSafetyAnswer(payload) {
+  // [v2.5.1] 再送時の二重登録防止: 同じ送信IDは6時間以内なら処理済みとして返す
+  const submissionId = String((payload && payload.clientSubmissionId) || '');
+  const cache = CacheService.getScriptCache();
+  const cacheKey = submissionId ? ('sub_' + submissionId).slice(0, 240) : '';
+  if (cacheKey) {
+    const done = cache.get(cacheKey);
+    if (done) return { success: true, timestamp: done, duplicate: true };
+  }
+
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
+    if (cacheKey) {
+      const doneInLock = cache.get(cacheKey);
+      if (doneInLock) return { success: true, timestamp: doneInLock, duplicate: true };
+    }
     const ss = getTargetSpreadsheet();
     const statusSheet = ss.getSheetByName(SHEET_NAMES.STATUS);
     const logSheet = ss.getSheetByName(SHEET_NAMES.LOGS);
@@ -644,6 +657,7 @@ function submitSafetyAnswer(payload) {
       }
     }
 
+    if (cacheKey) cache.put(cacheKey, nowStr, 21600);
     return { success: true, timestamp: nowStr };
   } finally {
     lock.releaseLock();
