@@ -3,7 +3,7 @@ created: 2026-11-07
 tags: [ai-generated, gemini-generated]
 ---
 
-# 🏢 Condominium & Apartment Emergency Safety Check System (Open Source Edition v2.5)
+# 🏢 Condominium & Apartment Emergency Safety Check System (Open Source Edition v2.5.1)
 
 **[🇯🇵 日本語版 README はこちら](./README.md)** ｜ **[📝 Changelog](./CHANGELOG.md)**
 
@@ -52,7 +52,7 @@ Detailed operational guides are available in the [`docs/`](./docs/) directory:
 - **[🔐 02. Google Groups & Passkey Admin Guide (`docs/02_google_groups.md`)](./docs/02_google_groups.md)** — Creating the board Google Group, member management, and 1-to-1 Passkey admin binding.
 - **[🔄 03. Annual Handover Manual (`docs/03_annual_handover.md`)](./docs/03_annual_handover.md)** — Fiscal year URL rotation, data archiving, and board member transition checklist.
 - **[🚨 04. Safety Drill & Emergency Operation Guide (`docs/04_drill_operation.md`)](./docs/04_drill_operation.md)** — Drill day workflow, admin proxy reporting (`[代]`), and 1-page A4 report printing/PDF export.
-- **[📝 Changelog (`CHANGELOG.md`)](./CHANGELOG.md)** — Version history from v1.0.0 to v2.5.
+- **[📝 Changelog (`CHANGELOG.md`)](./CHANGELOG.md)** — Version history from v1.0.0 to v2.5.1.
 
 ---
 

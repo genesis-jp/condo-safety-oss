@@ -3,7 +3,7 @@ created: 2026-11-07
 tags: [ai-generated, gemini-generated]
 ---
 
-# 🏢 マンション・集合住宅用 災害時安否確認システム (Open Source Edition v2.5)
+# 🏢 マンション・集合住宅用 災害時安否確認システム (Open Source Edition v2.5.1)
 
 **[🌐 English README (英語版はこちら)](./README.en.md)** ｜ **[📝 バージョン履歴 (CHANGELOG)](./CHANGELOG.md)**
 
@@ -54,7 +54,7 @@ GitHub Pages 上で公開しているインタラクティブ・デモサイト�
 | **[🔐 02. Googleグループ・管理者認証ガイド](./docs/02_google_groups.md)** | 役員用Googleグループ作成、メンバー管理、パスキーによる管理者1対1認証の設定 |
 | **[🔄 03. 年次引き継ぎマニュアル](./docs/03_annual_handover.md)** | 年度末のURLローテーション、過年度データのアーカイブ保存、新旧理事の交代手順 |
 | **[🚨 04. 防災訓練・災害時運用ガイド](./docs/04_drill_operation.md)** | 訓練当日のタイムライン、未回答世帯への「管理者代行入力」、A4記録シート（縦・横）の印刷・PDF出力手順 |
-| **[📝 CHANGELOG.md（バージョン履歴）](./CHANGELOG.md)** | v1.0.0〜v2.5 の機能追加・セキュリティ改善・仕様変更履歴 |
+| **[📝 CHANGELOG.md（バージョン履歴）](./CHANGELOG.md)** | v1.0.0〜v2.5.1 の機能追加・セキュリティ改善・仕様変更履歴 |
 
 ---
 
