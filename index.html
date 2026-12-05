@@ -172,6 +172,33 @@
       font-size: 0.9rem;
       color: #92400e;
     }
+    .announcement-banner.is-emergency {
+      background: #fef2f2;
+      border: 1.5px solid #fca5a5;
+      border-left: 6px solid #dc2626;
+      color: #991b1b;
+      box-shadow: 0 2px 8px rgba(220, 38, 38, 0.12);
+    }
+    .announcement-banner.is-emergency #residentBannerHeader {
+      color: #dc2626;
+      font-size: 0.9rem;
+    }
+    .announcement-banner.is-emergency #residentAnnouncementText {
+      font-weight: 700;
+      line-height: 1.55;
+    }
+    .login-emergency-banner {
+      background: #fef2f2;
+      border: 1.5px solid #fca5a5;
+      border-left: 6px solid #dc2626;
+      border-radius: 10px;
+      padding: 0.8rem 1rem;
+      margin-bottom: 1rem;
+      text-align: left;
+      color: #991b1b;
+      font-size: 0.84rem;
+      line-height: 1.5;
+    }
 
     .dashboard-top-bar {
       display: flex;
@@ -689,6 +716,11 @@
         </p>
       </div>
 
+      <div id="loginEmergencyBanner" class="login-emergency-banner hidden">
+        <div id="loginEmergencyTitle" style="font-weight: 800; color: #dc2626; margin-bottom: 0.2rem;">🚨 災害本番稼働中</div>
+        <div id="loginEmergencyText" style="font-weight: 700;"></div>
+      </div>
+
       <div class="login-mode-tabs">
         <button type="button" id="tabResidentLogin" class="login-mode-tab active">🏠 一般世帯ログイン</button>
         <button type="button" id="tabAdminLogin" class="login-mode-tab">🔐 理事・管理者 (パスキー)</button>
@@ -743,8 +775,8 @@
 
     <!-- ==================== 2. RESIDENT VIEW ==================== -->
     <div id="residentView" class="hidden" style="max-width: 560px; margin: 1rem auto;">
-      <div class="announcement-banner">
-        <span style="font-size:1.2rem;">📣</span>
+      <div id="residentAnnouncementBanner" class="announcement-banner">
+        <span id="residentBannerIcon" style="font-size:1.2rem;">📣</span>
         <div>
           <div id="residentBannerHeader" style="font-weight:800; font-size:0.82rem; margin-bottom:0.15rem;">管理組合・対策本部からのお知らせ</div>
           <div id="residentAnnouncementText"></div>
@@ -1508,7 +1540,10 @@
         repNotesEditHint: '(直接編集して印刷可能)',
         repFooterLeft: APP_CONFIG.buildingNameJa + ' マンション安否確認システム v2.5.1 — 掲示・防災訓練記録用帳票',
         repFooterRight: '確認責任者サイン欄: ________________________',
-        defaultAnnouncement: '【防災訓練】現在、大規模地震を想定したマンション安否確認訓練を実施中です。各世帯は速やかに安否状況を報告してください。'
+        residentBannerHeaderEmergency: '【緊急・災害本番】管理組合・対策本部からの重要連絡',
+        loginEmergencyTitle: '🚨 災害本番稼働中',
+        defaultAnnouncement: '【防災訓練】現在、大規模地震を想定したマンション安否確認訓練を実施中です。各世帯は速やかに安否状況を報告してください。',
+        defaultEmergencyAnnouncement: 'これは防災訓練ではありません。安全確保ができたらすぐに「アプリ報告」「安否札掲示」のどちらでも結構ですので安否確認報告を行ってください。'
       },
       en: {
         langBtn: '🌐 日本語',
@@ -1687,7 +1722,10 @@
         repNotesEditHint: '(Editable before printing)',
         repFooterLeft: APP_CONFIG.buildingNameEn + ' Resident Safety System v2.5.1 — Official Drill & Emergency Record',
         repFooterRight: 'Verified by (Signature): ________________________',
-        defaultAnnouncement: '[Safety Drill] We are currently conducting a building-wide earthquake safety drill. Please report your household safety status promptly.'
+        residentBannerHeaderEmergency: '[REAL EMERGENCY] Urgent Notice from HOA Disaster HQ',
+        loginEmergencyTitle: '🚨 REAL EMERGENCY MODE ACTIVE',
+        defaultAnnouncement: '[Safety Drill] We are currently conducting a building-wide earthquake safety drill. Please report your household safety status promptly.',
+        defaultEmergencyAnnouncement: 'This is NOT a drill. Once your safety is secured, please report your status immediately via this app or by displaying your door safety tag (either one is sufficient).'
       }
     };
 
@@ -1943,8 +1981,51 @@
       currentFilter: 'all',
       printOrientation: 'landscape',
       selectedModalRoom: null,
-      announcement: I18N.ja.defaultAnnouncement
+      announcement: I18N.ja.defaultAnnouncement,
+      trainingAnnouncement: I18N.ja.defaultAnnouncement,
+      emergencyAnnouncement: I18N.ja.defaultEmergencyAnnouncement
     };
+
+    function isTrainingAnnouncementText(msg) {
+      var s = String(msg || '').trim();
+      if (!s) return false;
+      if (s.indexOf('防災訓練ではありません') !== -1 || /not a drill/i.test(s)) return false;
+      return (
+        s === I18N.ja.defaultAnnouncement ||
+        s === I18N.en.defaultAnnouncement ||
+        s.indexOf('【防災訓練】現在、大規模地震を想定したマンション安否確認訓練を実施中です') === 0 ||
+        s.indexOf('【防災訓練 / Safety Drill】現在、大規模地震を想定したマンション安否確認訓練を実施中です') === 0 ||
+        s.indexOf('[Safety Drill] We are currently conducting a building-wide earthquake safety drill.') === 0
+      );
+    }
+
+    function isEmergencyDefaultAnnouncementText(msg) {
+      var s = String(msg || '').trim();
+      if (!s) return false;
+      return (
+        s === I18N.ja.defaultEmergencyAnnouncement ||
+        s === I18N.en.defaultEmergencyAnnouncement ||
+        s === 'これは防災訓練ではありません。安全確保ができたらすぐにアプリか安否札の掲示かどちらか一方でも結構ですので安否確認を行ってください。'
+      );
+    }
+
+    function getDefaultAnnouncementForMode(isTraining) {
+      return isTraining ? t('defaultAnnouncement') : t('defaultEmergencyAnnouncement');
+    }
+
+    function syncActiveAnnouncementFromMode() {
+      if (state.isTrainingMode) {
+        state.announcement = state.trainingAnnouncement || t('defaultAnnouncement');
+      } else {
+        state.announcement = state.emergencyAnnouncement || t('defaultEmergencyAnnouncement');
+      }
+    }
+
+    function normalizeAnnouncementForCurrentMode() {
+      if (!state.trainingAnnouncement) state.trainingAnnouncement = t('defaultAnnouncement');
+      if (!state.emergencyAnnouncement) state.emergencyAnnouncement = t('defaultEmergencyAnnouncement');
+      syncActiveAnnouncementFromMode();
+    }
 
     function isStandaloneDemoEnv() {
       return (typeof google === 'undefined' || !google.script || !google.script.run);
@@ -2202,6 +2283,8 @@
           if (typeof cfg.isTrainingMode === 'boolean') state.isTrainingMode = cfg.isTrainingMode;
           if (typeof cfg.allowResidentPublicMap === 'boolean') state.allowResidentPublicMap = cfg.allowResidentPublicMap;
           if (cfg.announcement) state.announcement = cfg.announcement;
+          if (cfg.trainingAnnouncement) state.trainingAnnouncement = cfg.trainingAnnouncement;
+          if (cfg.emergencyAnnouncement) state.emergencyAnnouncement = cfg.emergencyAnnouncement;
           if (cfg.adminRoomToEmail && typeof cfg.adminRoomToEmail === 'object') {
             ADMIN_ROOM_TO_EMAIL = cfg.adminRoomToEmail;
             ADMIN_ROOMS = Object.keys(ADMIN_ROOM_TO_EMAIL);
@@ -2236,6 +2319,8 @@
           isTrainingMode: state.isTrainingMode,
           allowResidentPublicMap: state.allowResidentPublicMap,
           announcement: state.announcement,
+          trainingAnnouncement: state.trainingAnnouncement,
+          emergencyAnnouncement: state.emergencyAnnouncement,
           adminRoomToEmail: ADMIN_ROOM_TO_EMAIL
         }));
       } catch (e) {}
@@ -2430,12 +2515,17 @@
     }
 
     function toggleLanguage() {
-      var prevDefaultAnn = t('defaultAnnouncement');
+      var prevTrain = t('defaultAnnouncement');
+      var prevEm = t('defaultEmergencyAnnouncement');
       state.lang = (state.lang === 'ja') ? 'en' : 'ja';
       try { localStorage.setItem('condo_oss_lang', state.lang); } catch (e) {}
-      if (!state.announcement || state.announcement === prevDefaultAnn) {
-        state.announcement = t('defaultAnnouncement');
+      if (!state.trainingAnnouncement || state.trainingAnnouncement === prevTrain) {
+        state.trainingAnnouncement = t('defaultAnnouncement');
       }
+      if (!state.emergencyAnnouncement || state.emergencyAnnouncement === prevEm) {
+        state.emergencyAnnouncement = t('defaultEmergencyAnnouncement');
+      }
+      syncActiveAnnouncementFromMode();
       applyTranslationsToStaticDom();
       render();
       if (!document.getElementById('printPreviewModal').classList.contains('hidden')) {
@@ -2668,10 +2758,21 @@
       document.getElementById('btnToggleTraining').onclick = function() {
         if (!state.isAdminAuthenticated) return;
         state.isTrainingMode = !state.isTrainingMode;
+        syncActiveAnnouncementFromMode();
         saveState();
         render();
         if (!isStandaloneDemoEnv()) {
-          gasCall('toggleTrainingMode', [state.isTrainingMode]);
+          gasCall('toggleTrainingMode', [state.isTrainingMode], {
+            onSuccess: function(res) {
+              if (res) {
+                if (typeof res.trainingAnnouncement === 'string') state.trainingAnnouncement = res.trainingAnnouncement;
+                if (typeof res.emergencyAnnouncement === 'string') state.emergencyAnnouncement = res.emergencyAnnouncement;
+                if (typeof res.announcement === 'string') state.announcement = res.announcement;
+                saveState();
+                render();
+              }
+            }
+          });
         }
       };
 
@@ -2687,13 +2788,49 @@
 
       document.getElementById('btnUpdateAnnouncement').onclick = function() {
         if (!state.isAdminAuthenticated) return;
+        var btn = document.getElementById('btnUpdateAnnouncement');
+        if (btn && btn.disabled) return;
         var msg = document.getElementById('inputAnnouncement').value;
-        state.announcement = msg;
-        saveState();
-        alert(state.lang === 'en' ? 'Announcement updated.' : '住民向けお知らせメッセージを更新しました。');
-        if (!isStandaloneDemoEnv()) {
-          gasCall('updateAnnouncement', [msg]);
+        var doneMsg = state.lang === 'en' ? 'Announcement updated.' : '住民向けお知らせメッセージを更新しました。';
+
+        if (isStandaloneDemoEnv()) {
+          if (state.isTrainingMode) state.trainingAnnouncement = msg;
+          else state.emergencyAnnouncement = msg;
+          state.announcement = msg;
+          saveState();
+          render();
+          alert(doneMsg);
+          return;
         }
+
+        var origLabel = btn ? btn.innerText : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.innerText = state.lang === 'en' ? 'Saving...' : '更新中…';
+        }
+        function restoreBtn() {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerText = origLabel || t('btnUpdateAnnouncement');
+          }
+        }
+
+        gasCall('updateAnnouncement', [msg], {
+          onSuccess: function(res) {
+            restoreBtn();
+            var savedMsg = (res && typeof res.announcement === 'string') ? res.announcement : msg;
+            if (state.isTrainingMode) state.trainingAnnouncement = savedMsg;
+            else state.emergencyAnnouncement = savedMsg;
+            state.announcement = savedMsg;
+            saveState();
+            render();
+            alert(doneMsg);
+          },
+          onFailure: function(err) {
+            restoreBtn();
+            alert((state.lang === 'en' ? 'Failed to save announcement: ' : 'お知らせの保存に失敗しました: ') + (err && err.message ? err.message : String(err || '')));
+          }
+        });
       };
 
       document.getElementById('btnLoadSampleData').onclick = function() {
@@ -2744,7 +2881,10 @@
           if (res.termTitle) state.termTitle = res.termTitle;
           if (typeof res.isTrainingMode !== 'undefined') state.isTrainingMode = res.isTrainingMode;
           if (typeof res.allowResidentPublicMap === 'boolean') state.allowResidentPublicMap = res.allowResidentPublicMap;
+          if (typeof res.trainingAnnouncement === 'string' && res.trainingAnnouncement) state.trainingAnnouncement = res.trainingAnnouncement;
+          if (typeof res.emergencyAnnouncement === 'string' && res.emergencyAnnouncement) state.emergencyAnnouncement = res.emergencyAnnouncement;
           if (res.announcement) state.announcement = res.announcement;
+          normalizeAnnouncementForCurrentMode();
           // 未送信の回答はサーバーの値より優先して表示し、再送する
           applyPendingAnswersToState();
           render();
@@ -3354,6 +3494,17 @@
         tBadge.innerText = t('emergencyModeBadge');
       }
 
+      var loginEmBanner = document.getElementById('loginEmergencyBanner');
+      if (loginEmBanner) {
+        if (!state.isTrainingMode) {
+          loginEmBanner.classList.remove('hidden');
+          document.getElementById('loginEmergencyTitle').innerText = t('loginEmergencyTitle');
+          document.getElementById('loginEmergencyText').innerText = state.announcement || t('defaultEmergencyAnnouncement');
+        } else {
+          loginEmBanner.classList.add('hidden');
+        }
+      }
+
       if (!state.currentUser) {
         document.getElementById('loginView').classList.remove('hidden');
         document.getElementById('residentView').classList.add('hidden');
@@ -3403,7 +3554,21 @@
 
     function renderResidentView() {
       var isEn = (state.lang === 'en');
-      document.getElementById('residentAnnouncementText').innerText = state.announcement;
+      var bannerEl = document.getElementById('residentAnnouncementBanner');
+      var iconEl = document.getElementById('residentBannerIcon');
+      var headerEl = document.getElementById('residentBannerHeader');
+      if (bannerEl) {
+        if (state.isTrainingMode) {
+          bannerEl.classList.remove('is-emergency');
+          if (iconEl) iconEl.innerText = '📣';
+          if (headerEl) headerEl.innerText = t('residentBannerHeader');
+        } else {
+          bannerEl.classList.add('is-emergency');
+          if (iconEl) iconEl.innerText = '🚨';
+          if (headerEl) headerEl.innerText = t('residentBannerHeaderEmergency');
+        }
+      }
+      document.getElementById('residentAnnouncementText').innerText = state.announcement || getDefaultAnnouncementForMode(state.isTrainingMode);
       document.getElementById('residentRoomTitle').innerText = isEn
         ? 'Unit ' + state.currentUser.roomNumber + ' — Safety Report'
         : state.currentUser.roomNumber + '号室 安否報告';

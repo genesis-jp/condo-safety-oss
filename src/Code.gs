@@ -61,6 +61,46 @@ const DEFAULT_CONFIG = {
   ALLOW_RESIDENT_PUBLIC_MAP: false
 };
 
+const DEFAULT_TRAINING_ANNOUNCEMENT = '【防災訓練 / Safety Drill】現在、大規模地震を想定したマンション安否確認訓練を実施中です。各世帯は速やかに安否状況を報告してください。';
+const DEFAULT_EMERGENCY_ANNOUNCEMENT = 'これは防災訓練ではありません。安全確保ができたらすぐに「アプリ報告」「安否札掲示」のどちらでも結構ですので安否確認報告を行ってください。';
+
+function isTrainingAnnouncementText(msg) {
+  const s = String(msg || '').trim();
+  if (!s) return false;
+  if (s.indexOf('防災訓練ではありません') !== -1 || /not a drill/i.test(s)) return false;
+  return (
+    s === DEFAULT_TRAINING_ANNOUNCEMENT ||
+    s.indexOf('【防災訓練】現在、大規模地震を想定したマンション安否確認訓練を実施中です') === 0 ||
+    s.indexOf('【防災訓練 / Safety Drill】現在、大規模地震を想定したマンション安否確認訓練を実施中です') === 0 ||
+    s.indexOf('[Safety Drill] We are currently conducting a building-wide earthquake safety drill.') === 0
+  );
+}
+
+function isEmergencyDefaultAnnouncementText(msg) {
+  const s = String(msg || '').trim();
+  if (!s) return false;
+  return (
+    s === DEFAULT_EMERGENCY_ANNOUNCEMENT ||
+    s === 'これは防災訓練ではありません。安全確保ができたらすぐにアプリか安否札の掲示かどちらか一方でも結構ですので安否確認を行ってください。' ||
+    s === 'This is NOT a drill. Once your safety is secured, please report your status immediately via this app or by displaying your door safety tag (either one is sufficient).'
+  );
+}
+
+function getSettingValue(key) {
+  const ss = getTargetSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_NAMES.SETTINGS);
+  if (!sheet || sheet.getLastRow() < 2) return '';
+  const keyStr = String(key).trim();
+  const rows = sheet.getDataRange().getValues();
+  let matched = '';
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]).trim() === keyStr) {
+      matched = (rows[i][1] === undefined || rows[i][1] === null) ? '' : String(rows[i][1]);
+    }
+  }
+  return matched;
+}
+
 // スプレッドシート内のシート名定義 (Internal Sheet Names)
 const SHEET_NAMES = {
   USERS: 'm_users',
@@ -328,6 +368,8 @@ function getInitialData() {
 
   let isTrainingMode = true;
   let announcement = '';
+  let trainingAnnouncement = '';
+  let emergencyAnnouncement = '';
   let termTitle = DEFAULT_CONFIG.TERM_TITLE_JA;
   let allowResidentPublicMap = Boolean(DEFAULT_CONFIG.ALLOW_RESIDENT_PUBLIC_MAP);
   let adminRooms = DEFAULT_CONFIG.ADMIN_ROOMS.slice();
@@ -338,6 +380,8 @@ function getInitialData() {
       const [key, val] = sRows[i];
       if (key === 'TRAINING_MODE') isTrainingMode = (val === true || String(val).toLowerCase() === 'true');
       if (key === 'SYSTEM_ANNOUNCEMENT') announcement = String(val || '');
+      if (key === 'TRAINING_ANNOUNCEMENT') trainingAnnouncement = String(val || '');
+      if (key === 'EMERGENCY_ANNOUNCEMENT') emergencyAnnouncement = String(val || '');
       if (key === 'TERM_TITLE') termTitle = String(val || DEFAULT_CONFIG.TERM_TITLE_JA);
       if (key === 'ALLOW_RESIDENT_PUBLIC_MAP') allowResidentPublicMap = (val === true || String(val).toLowerCase() === 'true');
       if (key === 'ADMIN_ROOMS' && String(val || '').trim()) {
@@ -346,12 +390,26 @@ function getInitialData() {
     }
   }
 
+  if (!trainingAnnouncement) {
+    trainingAnnouncement = (isTrainingMode && announcement && !isEmergencyDefaultAnnouncementText(announcement))
+      ? announcement
+      : DEFAULT_TRAINING_ANNOUNCEMENT;
+  }
+  if (!emergencyAnnouncement) {
+    emergencyAnnouncement = (!isTrainingMode && announcement && !isTrainingAnnouncementText(announcement) && !isEmergencyDefaultAnnouncementText(announcement))
+      ? announcement
+      : DEFAULT_EMERGENCY_ANNOUNCEMENT;
+  }
+  announcement = isTrainingMode ? trainingAnnouncement : emergencyAnnouncement;
+
   return {
     success: true,
     users: users,
     safetyAnswers: safetyAnswers,
     isTrainingMode: isTrainingMode,
     announcement: announcement,
+    trainingAnnouncement: trainingAnnouncement,
+    emergencyAnnouncement: emergencyAnnouncement,
     termTitle: termTitle,
     allowResidentPublicMap: allowResidentPublicMap,
     adminRooms: adminRooms
@@ -668,8 +726,34 @@ function submitSafetyAnswer(payload) {
  * 訓練モード切替 / Toggles drill vs. real emergency mode
  */
 function toggleTrainingMode(isTraining) {
-  upsertSetting('TRAINING_MODE', Boolean(isTraining));
-  return { success: true };
+  const trainingFlag = Boolean(isTraining);
+  upsertSetting('TRAINING_MODE', trainingFlag);
+
+  let trainingMsg = getSettingValue('TRAINING_ANNOUNCEMENT');
+  let emergencyMsg = getSettingValue('EMERGENCY_ANNOUNCEMENT');
+  const legacyMsg = getSettingValue('SYSTEM_ANNOUNCEMENT');
+
+  if (!trainingMsg) {
+    trainingMsg = (legacyMsg && !isEmergencyDefaultAnnouncementText(legacyMsg) && isTrainingAnnouncementText(legacyMsg))
+      ? legacyMsg
+      : DEFAULT_TRAINING_ANNOUNCEMENT;
+    upsertSetting('TRAINING_ANNOUNCEMENT', trainingMsg);
+  }
+  if (!emergencyMsg) {
+    emergencyMsg = (legacyMsg && !isTrainingAnnouncementText(legacyMsg) && !isEmergencyDefaultAnnouncementText(legacyMsg))
+      ? legacyMsg
+      : DEFAULT_EMERGENCY_ANNOUNCEMENT;
+    upsertSetting('EMERGENCY_ANNOUNCEMENT', emergencyMsg);
+  }
+
+  const nextMsg = trainingFlag ? trainingMsg : emergencyMsg;
+  upsertSetting('SYSTEM_ANNOUNCEMENT', nextMsg);
+  return {
+    success: true,
+    announcement: nextMsg,
+    trainingAnnouncement: trainingMsg,
+    emergencyAnnouncement: emergencyMsg
+  };
 }
 
 /**
@@ -726,11 +810,11 @@ function updateTermAndAdminConfig(termTitle, adminRoomToEmailMap) {
   lock.waitLock(10000);
   try {
     if (termTitle) {
-      upsertSetting('TERM_TITLE', String(termTitle).trim());
+      upsertSetting('TERM_TITLE', String(termTitle).trim(), true);
     }
     if (adminRoomToEmailMap && typeof adminRoomToEmailMap === 'object') {
       const newAdminRooms = Object.keys(adminRoomToEmailMap).map(function(r) { return String(r).trim(); }).filter(Boolean);
-      upsertSetting('ADMIN_ROOMS', newAdminRooms.join(','));
+      upsertSetting('ADMIN_ROOMS', newAdminRooms.join(','), true);
 
       const ss = getTargetSpreadsheet();
       const usersSheet = ss.getSheetByName(SHEET_NAMES.USERS);
@@ -760,8 +844,20 @@ function updateTermAndAdminConfig(termTitle, adminRoomToEmailMap) {
  * お知らせメッセージ更新 / Updates HQ announcement banner
  */
 function updateAnnouncement(msg) {
-  upsertSetting('SYSTEM_ANNOUNCEMENT', String(msg));
-  return { success: true };
+  const nextMsg = String(msg || '');
+  const rawMode = getSettingValue('TRAINING_MODE');
+  const isTraining = (rawMode === '' ? true : String(rawMode).toLowerCase() === 'true');
+  if (isTraining) {
+    upsertSetting('TRAINING_ANNOUNCEMENT', nextMsg);
+  } else {
+    upsertSetting('EMERGENCY_ANNOUNCEMENT', nextMsg);
+  }
+  upsertSetting('SYSTEM_ANNOUNCEMENT', nextMsg);
+  return {
+    success: true,
+    announcement: nextMsg,
+    isTrainingMode: isTraining
+  };
 }
 
 /**
@@ -776,18 +872,36 @@ function resetAllAnswers() {
   return { success: true };
 }
 
-function upsertSetting(key, value) {
-  const ss = getTargetSpreadsheet();
-  const sheet = ss.getSheetByName(SHEET_NAMES.SETTINGS);
-  if (!sheet) return;
-  const rows = sheet.getDataRange().getValues();
-  for (let i = 1; i < rows.length; i++) {
-    if (String(rows[i][0]) === key) {
-      sheet.getRange(i + 1, 2).setValue(value);
-      return;
+function upsertSetting(key, value, skipLock) {
+  const keyStr = String(key).trim();
+  const lock = skipLock ? null : LockService.getScriptLock();
+  if (lock) lock.waitLock(10000);
+  try {
+    const ss = getTargetSpreadsheet();
+    let sheet = ss.getSheetByName(SHEET_NAMES.SETTINGS);
+    if (!sheet) {
+      sheet = ss.insertSheet(SHEET_NAMES.SETTINGS);
+      sheet.appendRow(['key', 'value']);
     }
+    const rows = sheet.getDataRange().getValues();
+    const matchedRows = [];
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]).trim() === keyStr) {
+        matchedRows.push(i + 1);
+      }
+    }
+    if (matchedRows.length > 0) {
+      sheet.getRange(matchedRows[0], 2).setValue(value);
+      for (let j = matchedRows.length - 1; j >= 1; j--) {
+        sheet.deleteRow(matchedRows[j]);
+      }
+    } else {
+      sheet.appendRow([keyStr, value]);
+    }
+    SpreadsheetApp.flush();
+  } finally {
+    if (lock) lock.releaseLock();
   }
-  sheet.appendRow([key, value]);
 }
 
 /**

@@ -18,6 +18,8 @@ All notable changes to the **Condominium & Apartment Emergency Safety Check Syst
 - **初期データ取得失敗時の表示**: 端末に保存されたデータを表示し、バーで知らせます。
 - **二重登録防止**: `submitSafetyAnswer`（`src/Code.gs`）に送信IDによる重複チェックを追加し、再送で履歴が重複しないようにしました。
 - 要配慮フラグ保存・管理者設定変更・パスキー登録/照合にもエラー処理を追加しました。
+- **お知らせ更新の確実な保存（`m_settings` 重複行解消＆送信完了待ち）**: `upsertSetting()` に `LockService` 排他制御・重複キー行の自動統合・`SpreadsheetApp.flush()` を実装し、管理画面からの「お知らせ更新」をサーバー保存完了後に反映・通知するよう修正しました。
+- **災害本番モード時の緊急メッセージ自動切替＆緊急赤バナー表示**: 訓練用（`TRAINING_ANNOUNCEMENT`）と本番用（`EMERGENCY_ANNOUNCEMENT`）のお知らせを別スロットで永続保持し、訓練⇄本番を何度往復しても各モードのカスタム文言が消えず維持されるようにしました。本番時はログイン画面・一般世帯画面を緊急赤バナー表示へ切り替えます。
 
 ---
 
