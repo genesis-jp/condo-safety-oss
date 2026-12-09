@@ -3403,7 +3403,7 @@
 
       var defaultProxyMemo = isDoorTag
         ? (state.lang === 'en' ? '[Admin Proxy] Door safety tag confirmed' : '【管理者代行確認】玄関ドア安否札掲出を確認')
-        : (state.lang === 'en' ? '[Admin Proxy] Confirmed safe' : '【管理者代行確認】異常なし');
+        : '';
       var payload = {
         roomNumber: roomNum,
         safetyStatus: status,
@@ -3855,16 +3855,22 @@
           var otherIssueBadge = item.ans.isOtherIssue
             ? ' <span style="background:#fef3c7; color:#92400e; border:1px solid #fcd34d; padding:1px 5px; border-radius:4px; font-size:0.7rem; font-weight:800;">⚠️' + (isEn ? 'Other Damage' : 'その他被害') + '<\/span>'
             : '';
-          var safeSummary = isEn
-            ? ('Safe: ' + item.ans.safeCount + '/' + item.ans.memberCount + proxyLabel)
-            : ('無事在宅: ' + item.ans.safeCount + '/' + item.ans.memberCount + '名' + proxyLabel);
+          var safeSummary = item.ans.isProxy
+            ? (isEn ? '[Admin Proxy]' : '[管理者代行]')
+            : (isEn
+              ? ('Safe: ' + item.ans.safeCount + '/' + item.ans.memberCount)
+              : ('無事在宅: ' + item.ans.safeCount + '/' + item.ans.memberCount + '名'));
+          var rawMemo = (item.ans.memo || '').trim();
+          var displayMemo = (item.ans.isProxy && (rawMemo === '【管理者代行確認】異常なし' || rawMemo === '[Admin Proxy] Confirmed safe'))
+            ? ''
+            : rawMemo;
 
           div.innerHTML =
             '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.25rem;">' +
               '<strong>' + unitTitle + ' — <span style="color:' + statusColor + ';">' + stLabel + '<\/span>' + preSupportBadge + powerBadge + waterBadge + doorStuckBadge + otherIssueBadge + '<\/strong>' +
               '<span style="font-size:0.75rem; color:#64748b;">' + safeSummary + '<\/span>' +
             '<\/div>' +
-            '<div style="font-size:0.82rem; color:#334155; margin-top:0.25rem;">' + (item.ans.memo || '-') + '<\/div>';
+            (displayMemo ? ('<div style="font-size:0.82rem; color:#334155; margin-top:0.25rem;">' + displayMemo + '<\/div>') : '');
           rescueListEl.appendChild(div);
         });
       }
@@ -4175,11 +4181,15 @@
           var stuckBadge = item.ans.isDoorStuck ? (' ' + DOOR_STUCK_ICON + (isEn ? 'Door' : 'ドア不可')) : '';
           var otherBadge = item.ans.isOtherIssue ? (isEn ? ' ⚠️Other' : ' ⚠️その他') : '';
           var doorTagBadge = item.ans.isDoorTag ? ' 🚪' : '';
+          var repRawMemo = (item.ans.memo || '').trim();
+          var repDisplayMemo = (item.ans.isProxy && (repRawMemo === '【管理者代行確認】異常なし' || repRawMemo === '[Admin Proxy] Confirmed safe'))
+            ? ''
+            : repRawMemo;
           html += '<tr>' +
             '<td><strong>' + (isEn ? ('#' + item.user.roomNumber) : (item.user.roomNumber + '号室')) + '<\/strong><\/td>' +
             '<td style="color:' + stClr + '; font-weight:800;">' + translateStatusLabel(item.ans.safetyStatus) + doorTagBadge + pwrBadge + wtrBadge + stuckBadge + otherBadge + '<\/td>' +
-            '<td>' + item.ans.safeCount + '/' + item.ans.memberCount + '<\/td>' +
-            '<td>' + (item.ans.memo || '-') + '<\/td>' +
+            '<td>' + (item.ans.isProxy ? (isEn ? '[Proxy]' : '[代行]') : (item.ans.safeCount + '/' + item.ans.memberCount)) + '<\/td>' +
+            '<td>' + (repDisplayMemo || '-') + '<\/td>' +
           '<\/tr>';
         });
         html += '<\/tbody><\/table>';
@@ -4206,7 +4216,7 @@
           html += '<tr>' +
             '<td><strong>' + maskedRoomLabel + '<\/strong><\/td>' +
             '<td style="color:' + (isRescToo ? '#dc2626' : '#be123c') + '; font-weight:800;">🤝 ' + stBadge + extra + '<\/td>' +
-            '<td>' + (ans ? (ans.safeCount + '/' + ans.memberCount) : (isEn ? 'Pending' : '未回答')) + '<\/td>' +
+            '<td>' + (ans ? (ans.isProxy ? (isEn ? '[Proxy]' : '[代行]') : (ans.safeCount + '/' + ans.memberCount)) : (isEn ? 'Pending' : '未回答')) + '<\/td>' +
             '<td>' + (item.user.supportNote || (isEn ? 'Welfare check' : '要配慮対象')) + '<\/td>' +
           '<\/tr>';
         });
