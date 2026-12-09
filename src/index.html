@@ -232,6 +232,14 @@
     @media (max-width: 960px) {
       .dashboard-stats { grid-template-columns: repeat(2, 1fr); }
     }
+    .icon-door-stuck {
+      display: inline-block;
+      width: 1.15em;
+      height: 1.15em;
+      vertical-align: -0.2em;
+      flex-shrink: 0;
+    }
+
     .stat-card {
       background: white;
       border-radius: 12px;
@@ -850,6 +858,7 @@
       <div class="dashboard-top-bar">
         <div class="dashboard-title">
           <span id="dashboardMainHeading">🏢 マンション安否確認ダッシュボード (v2.5.1)</span>
+          <span id="dashboardTargetTotal" style="font-size:0.84rem; font-weight:800; background:#eff6ff; color:#1e3a8a; border:1px solid #bfdbfe; padding:0.2rem 0.65rem; border-radius:99px;">対象世帯 全97世帯</span>
           <span id="dashboardModeSub" style="font-size:0.82rem; background:#f0fdfa; color:#0f766e; border:1px solid #99f6e4; padding:0.2rem 0.6rem; border-radius:99px;">
             🔐 管理者モード v2.5.1 (代行入力可)
           </span>
@@ -883,9 +892,9 @@
         </div>
 
         <div class="stat-card" style="border-left: 4px solid var(--color-danger);">
-          <div class="stat-card-title" id="kpiTitle4" style="color: var(--color-danger);">救助要請 / 要配慮世帯</div>
+          <div class="stat-card-title" id="kpiTitle4" style="color: var(--color-danger);">救助要請</div>
           <div class="stat-card-value" style="color: var(--color-danger);" id="statDangerCount">0世帯</div>
-          <div class="stat-card-footer" id="statEscapeDetail">避難中: 0 / 掲出中: 0 / 在宅無事: 0</div>
+          <div class="stat-card-footer" id="statEscapeDetail">回答 0 ＋ 巡回 0</div>
         </div>
 
         <div class="stat-card">
@@ -893,7 +902,7 @@
           <div class="stat-card-value" style="font-size: 1.05rem; display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem;">
             <span>⚡ <span id="lblKpiPower">停電</span>: <strong id="statPower">0</strong></span>
             <span>💧 <span id="lblKpiWater">断水</span>: <strong id="statWater">0</strong></span>
-            <span style="color:#b91c1c;">🚪 <span id="lblKpiDoorStuck">ドア不可</span>: <strong id="statDoorStuck">0</strong></span>
+            <span style="color:#b91c1c;"><svg class="icon-door-stuck" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="1.5" width="13.5" height="21" rx="1.6" fill="#92400e" stroke="#78350f" stroke-width="1.2"/><rect x="4.5" y="3.5" width="9.5" height="6.8" rx="0.8" fill="#b45309"/><rect x="4.5" y="12.2" width="9.5" height="7.5" rx="0.8" fill="#b45309"/><circle cx="13.2" cy="11.2" r="1.2" fill="#fde68a"/><circle cx="16.5" cy="15.5" r="6.8" fill="#dc2626" stroke="#ffffff" stroke-width="1.4"/><rect x="12.2" y="14.1" width="8.6" height="2.8" rx="0.7" fill="#ffffff"/></svg> <span id="lblKpiDoorStuck">ドア不可</span>: <strong id="statDoorStuck">0</strong></span>
             <span style="color:#b45309;">⚠️ <span id="lblKpiOtherIssue">その他</span>: <strong id="statOtherIssue">0</strong></span>
           </div>
           <div class="stat-card-footer" id="kpiFooter5">世帯申告および巡回確認の集計</div>
@@ -927,7 +936,7 @@
             <div style="border: 3px solid #d97706; padding: 0 6px; border-radius: 4px; color: #d97706; background: white;">👑 <span id="legOrangeBox">橙枠</span></div> <span id="legOrangeText">理事・管理者世帯</span>
             <div style="border: 1.5px solid #fca5a5; padding: 0 6px; border-radius: 4px; color: #991b1b; background: #fee2e2;">🆘 <span id="legRescueText">救助要請(発災時)</span></div>
             <div id="legSupportWrap" style="border: 1.5px solid #e11d48; padding: 0 6px; border-radius: 4px; color: #be123c; background: #fff1f2;">🤝 <span id="legSupportText">要配慮(事前登録/非開示)</span></div>
-            <div style="border: 1px solid #cbd5e1; padding: 0 6px; border-radius: 4px; color: #334155; background: #f8fafc;">🚪掲出 / 🔒ドア不可</div>
+            <div id="legDoorIcons" style="border: 1px solid #cbd5e1; padding: 0 6px; border-radius: 4px; color: #334155; background: #f8fafc;">🚪掲出 / <svg class="icon-door-stuck" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="1.5" width="13.5" height="21" rx="1.6" fill="#92400e" stroke="#78350f" stroke-width="1.2"/><rect x="4.5" y="3.5" width="9.5" height="6.8" rx="0.8" fill="#b45309"/><rect x="4.5" y="12.2" width="9.5" height="7.5" rx="0.8" fill="#b45309"/><circle cx="13.2" cy="11.2" r="1.2" fill="#fde68a"/><circle cx="16.5" cy="15.5" r="6.8" fill="#dc2626" stroke="#ffffff" stroke-width="1.4"/><rect x="12.2" y="14.1" width="8.6" height="2.8" rx="0.7" fill="#ffffff"/></svg>ドア不可</div>
           </div>
         </div>
 
@@ -1244,8 +1253,11 @@
                 <div style="font-size:8.5pt; font-weight:800; color:#0f766e;" id="reportTermSub">
                   サンプルレジデンス 管理組合【2026年度】防災対策本部
                 </div>
-                <div class="report-title-main" id="reportMainTitle">
-                  マンション安否確認 全体状況記録シート
+                <div style="display:flex; align-items:baseline; flex-wrap:wrap; gap:8px;">
+                  <div class="report-title-main" id="reportMainTitle">
+                    マンション安否確認 全体状況記録シート
+                  </div>
+                  <span id="reportTitleTarget" style="font-size:9.5pt; font-weight:800; color:#1e3a8a;">対象世帯 全97世帯</span>
                 </div>
               </div>
               <div class="report-meta">
@@ -1271,9 +1283,9 @@
                 <div class="report-kpi-sub" id="repKpiSafeSub">無事/確認/全世帯: 0 / 0 / 97世帯 (在宅人数 0名)</div>
               </div>
               <div class="report-kpi-box" style="border-left:3.5px solid #ef4444;">
-                <div class="report-kpi-label" id="repKpiLbl4">救助要請 / 要配慮</div>
+                <div class="report-kpi-label" id="repKpiLbl4">救助要請</div>
                 <div class="report-kpi-val" id="repKpiDanger" style="color:#dc2626;">0世帯</div>
-                <div class="report-kpi-sub" id="repKpiDangerSub">避難: 0 / ドア掲出: 0 / 在宅無事: 0</div>
+                <div class="report-kpi-sub" id="repKpiDangerSub">回答 0 ＋ 巡回 0</div>
               </div>
               <div class="report-kpi-box" style="border-left:3.5px solid #f59e0b;">
                 <div class="report-kpi-label" id="repKpiLbl5">ライフライン異常</div>
@@ -1286,7 +1298,7 @@
               <div class="report-map-header">
                 <span id="repMapBoxTitle">🏢 フロア別安否状況一覧マップ (全97戸)</span>
                 <span id="repMapLegend" style="font-size:6.5pt; font-weight:700; color:#475569;">
-                  【凡例】🟢無事在宅 🟣避難中 🆘救助要請 🟡未回答 ｜ 🚪掲出 🔒ドア不可 ⚠️その他 ✉青枠 👑橙枠 [代]
+                  【凡例】🟢無事在宅 🟣避難中 🆘救助要請 🟡未回答 ｜ 🚪掲出 <svg class="icon-door-stuck" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="1.5" width="13.5" height="21" rx="1.6" fill="#92400e" stroke="#78350f" stroke-width="1.2"/><rect x="4.5" y="3.5" width="9.5" height="6.8" rx="0.8" fill="#b45309"/><rect x="4.5" y="12.2" width="9.5" height="7.5" rx="0.8" fill="#b45309"/><circle cx="13.2" cy="11.2" r="1.2" fill="#fde68a"/><circle cx="16.5" cy="15.5" r="6.8" fill="#dc2626" stroke="#ffffff" stroke-width="1.4"/><rect x="12.2" y="14.1" width="8.6" height="2.8" rx="0.7" fill="#ffffff"/></svg>ドア不可 ⚠️その他 ✉青枠 👑橙枠 [代]
                 </span>
               </div>
               <div id="reportFloorMatrix" class="report-floor-matrix"></div>
@@ -1363,6 +1375,8 @@
     };
 
     // ==================== 多言語辞書 (Bilingual Dictionary: JA / EN) ====================
+    var DOOR_STUCK_ICON = '<svg class="icon-door-stuck" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="1.5" width="13.5" height="21" rx="1.6" fill="#92400e" stroke="#78350f" stroke-width="1.2"/><rect x="4.5" y="3.5" width="9.5" height="6.8" rx="0.8" fill="#b45309"/><rect x="4.5" y="12.2" width="9.5" height="7.5" rx="0.8" fill="#b45309"/><circle cx="13.2" cy="11.2" r="1.2" fill="#fde68a"/><circle cx="16.5" cy="15.5" r="6.8" fill="#dc2626" stroke="#ffffff" stroke-width="1.4"/><rect x="12.2" y="14.1" width="8.6" height="2.8" rx="0.7" fill="#ffffff"/></svg>';
+
     var I18N = {
       ja: {
         langBtn: '🌐 English',
@@ -1414,7 +1428,7 @@
         lblResStep2: '2. ライフライン・建物設備の異常',
         lblCheckPower: '⚡ 停電あり',
         lblCheckWater: '💧 断水・水漏れあり',
-        lblCheckDoorStuck: '🚪 玄関ドアが開かない（閉じ込め等）',
+        lblCheckDoorStuck: DOOR_STUCK_ICON + ' 玄関ドアが開かない（閉じ込め等）',
         lblCheckOtherIssue: '⚠️ その他被害（浸水・破損等）',
         lblResStep3: '3. 備考・連絡事項 (負傷・支援要請・避難先など)',
         phInputMemo: '例: 全員無事です / 高齢のため階段移動に手助けが必要です 等',
@@ -1428,8 +1442,8 @@
         kpiTitle1: 'メール登録世帯数・登録率',
         kpiTitle2: '安否確認世帯',
         kpiTitle3: '無事世帯',
-        kpiTitle4: '救助要請世帯',
-        kpiTitle4Admin: '救助要請 / 要配慮',
+        kpiTitle4: '救助要請',
+        kpiTitle4Admin: '救助要請',
         kpiTitle5: 'ライフライン・設備異常',
         lblKpiPower: '停電',
         lblKpiWater: '断水',
@@ -1486,7 +1500,7 @@
         lblOvLifeline: 'ライフライン・設備異常',
         lblOvPower: '⚡ 停電中',
         lblOvWater: '💧 断水中',
-        lblOvDoorStuck: '🚪 玄関ドアが開かない',
+        lblOvDoorStuck: DOOR_STUCK_ICON + ' 玄関ドアが開かない',
         lblOvOtherIssue: '⚠️ その他被害（浸水等）',
         lblOvMemo: '確認メモ・代行入力理由',
         btnTplVisit: '訪問確認済',
@@ -1531,10 +1545,10 @@
         repKpiLbl1: 'メール登録世帯',
         repKpiLbl2: '安否確認世帯',
         repKpiLbl3: '無事世帯',
-        repKpiLbl4: '救助要請 / 要配慮',
+        repKpiLbl4: '救助要請',
         repKpiLbl5: 'ライフライン異常',
         repKpiLifelineSub: '各戸申告・巡回確認計',
-        repMapLegend: '【凡例】🟢無事在宅 🟣避難中 🆘救助要請 🟡未回答 ｜ 🚪掲出 🔒ドア不可 ⚠️その他 ✉青枠 👑橙枠 [代]',
+        repMapLegend: '【凡例】🟢無事在宅 🟣避難中 🆘救助要請 🟡未回答 ｜ 🚪掲出 ' + DOOR_STUCK_ICON + 'ドア不可 ⚠️その他 ✉青枠 👑橙枠 [代]',
         repSupportPriorityLbl: '優先確認対象',
         repNotesTitle: '📣 対策本部 連絡事項・訓練記録メモ',
         repNotesEditHint: '(直接編集して印刷可能)',
@@ -1596,7 +1610,7 @@
         lblResStep2: '2. Utility & Entrance Door Issues',
         lblCheckPower: '⚡ Power Outage',
         lblCheckWater: '💧 Water Outage / Leak',
-        lblCheckDoorStuck: '🚪 Entrance Door Jammed / Stuck (Trapped)',
+        lblCheckDoorStuck: DOOR_STUCK_ICON + ' Entrance Door Jammed / Stuck (Trapped)',
         lblCheckOtherIssue: '⚠️ Other Damage (Flooding, Leaks, etc.)',
         lblResStep3: '3. Notes / Assistance Needed / Evacuation Location',
         phInputMemo: 'e.g., Everyone is safe / Need assistance with stairs on 3rd floor',
@@ -1611,7 +1625,7 @@
         kpiTitle2: 'Safety Confirmed Units',
         kpiTitle3: 'Safe Units',
         kpiTitle4: 'Rescue Requests',
-        kpiTitle4Admin: 'Rescue / Support List',
+        kpiTitle4Admin: 'Rescue Requests',
         kpiTitle5: 'Utility & Door Issues',
         lblKpiPower: 'Power',
         lblKpiWater: 'Water',
@@ -1668,7 +1682,7 @@
         lblOvLifeline: 'Utility & Door Issues',
         lblOvPower: '⚡ Power Out',
         lblOvWater: '💧 Water Out',
-        lblOvDoorStuck: '🚪 Door Jammed / Stuck',
+        lblOvDoorStuck: DOOR_STUCK_ICON + ' Door Jammed / Stuck',
         lblOvOtherIssue: '⚠️ Other (Flooding/Damage)',
         lblOvMemo: 'Verification Note / Proxy Reason',
         btnTplVisit: 'Door/Intercom Checked',
@@ -1713,10 +1727,10 @@
         repKpiLbl1: 'Email Registered',
         repKpiLbl2: 'Safety Confirmed Units',
         repKpiLbl3: 'Safe Units',
-        repKpiLbl4: 'Rescue / Support',
+        repKpiLbl4: 'Rescue Requests',
         repKpiLbl5: 'Utility Outages',
         repKpiLifelineSub: 'Resident & patrol reports',
-        repMapLegend: '[Legend] 🟢Safe Home 🟣Evac 🆘Rescue 🟡Pending | 🚪Tag 🔒Door ⚠️Other ✉Blue 👑Orange [P]',
+        repMapLegend: '[Legend] 🟢Safe Home 🟣Evac 🆘Rescue 🟡Pending | 🚪Tag ' + DOOR_STUCK_ICON + 'Door ⚠️Other ✉Blue 👑Orange [P]',
         repSupportPriorityLbl: 'Priority Follow-up',
         repNotesTitle: '📣 Emergency HQ Notes & Drill Summary',
         repNotesEditHint: '(Editable before printing)',
@@ -2388,7 +2402,7 @@
       document.getElementById('lblResStep2').innerText = t('lblResStep2');
       document.getElementById('lblCheckPower').innerText = t('lblCheckPower');
       document.getElementById('lblCheckWater').innerText = t('lblCheckWater');
-      document.getElementById('lblCheckDoorStuck').innerText = t('lblCheckDoorStuck');
+      document.getElementById('lblCheckDoorStuck').innerHTML = t('lblCheckDoorStuck');
       document.getElementById('lblCheckOtherIssue').innerText = t('lblCheckOtherIssue');
       document.getElementById('lblResStep3').innerText = t('lblResStep3');
       document.getElementById('inputMemo').placeholder = t('phInputMemo');
@@ -2455,7 +2469,7 @@
       document.getElementById('lblOvLifeline').innerText = t('lblOvLifeline');
       document.getElementById('lblOvPower').innerText = t('lblOvPower');
       document.getElementById('lblOvWater').innerText = t('lblOvWater');
-      document.getElementById('lblOvDoorStuck').innerText = t('lblOvDoorStuck');
+      document.getElementById('lblOvDoorStuck').innerHTML = t('lblOvDoorStuck');
       document.getElementById('lblOvOtherIssue').innerText = t('lblOvOtherIssue');
       document.getElementById('lblOvMemo').innerText = t('lblOvMemo');
       document.getElementById('btnTplVisit').innerText = t('btnTplVisit');
@@ -2506,7 +2520,7 @@
       document.getElementById('repKpiLbl4').innerText = t('repKpiLbl4');
       document.getElementById('repKpiLbl5').innerText = t('repKpiLbl5');
       document.getElementById('repKpiLifelineSub').innerText = t('repKpiLifelineSub');
-      document.getElementById('repMapLegend').innerText = t('repMapLegend');
+      document.getElementById('repMapLegend').innerHTML = t('repMapLegend');
       document.getElementById('repSupportPriorityLbl').innerText = t('repSupportPriorityLbl');
       document.getElementById('repNotesTitle').innerText = t('repNotesTitle');
       document.getElementById('repNotesEditHint').innerText = t('repNotesEditHint');
@@ -3630,6 +3644,9 @@
       var totalReportedMembers = 0;
       var safeMembers = 0;
       var rescueHouseholds = 0;
+      var rescueSelfCount = 0;
+      var rescueProxyCount = 0;
+      var rescueDoorStuckCount = 0;
       var escapeHouseholds = 0;
       var doorTagHouseholds = 0;
       var safeHomeHouseholds = 0;
@@ -3667,13 +3684,21 @@
           }
           if (st === '救助要請' || st === '要支援') {
             rescueHouseholds++;
+            if (ans.isProxy) {
+              rescueProxyCount++;
+            } else {
+              rescueSelfCount++;
+            }
+            if (ans.isDoorStuck) {
+              rescueDoorStuckCount++;
+            }
             dangerList.push({ user: u, ans: ans });
           } else if (st === '避難中') {
             escapeHouseholds++;
             dangerList.push({ user: u, ans: ans });
           } else {
             safeHomeHouseholds++;
-            if (ans.isDoorStuck || ans.isOtherIssue) {
+            if (ans.isDoorStuck || ans.isOtherIssue || ans.isPowerOutage || ans.isWaterOutage) {
               dangerList.push({ user: u, ans: ans });
             }
           }
@@ -3702,6 +3727,9 @@
         safeHouseholdRate: safeHouseholdRate,
         safeConfirmedRate: safeConfirmedRate,
         rescueHouseholds: rescueHouseholds,
+        rescueSelfCount: rescueSelfCount,
+        rescueProxyCount: rescueProxyCount,
+        rescueDoorStuckCount: rescueDoorStuckCount,
         dangerHouseholds: rescueHouseholds,
         supportCount: supportListAll.length,
         supportListAll: supportListAll,
@@ -3728,6 +3756,9 @@
       if (!isFullAdmin && state.currentFilter === '要配慮世帯') {
         state.currentFilter = 'all';
       }
+      document.getElementById('dashboardTargetTotal').innerText = isEn
+        ? ('Target: ' + m.total + ' Units')
+        : ('対象世帯 全' + m.total + '世帯');
       document.getElementById('dashboardModeSub').innerText = isFullAdmin ? t('modeSubAdmin') : t('modeSubPublic');
       document.getElementById('mapClickHint').innerHTML = isFullAdmin ? t('mapClickHintAdmin') : t('mapClickHintPublic');
       document.getElementById('floorMapTitle').innerText = isEn
@@ -3756,12 +3787,18 @@
         : ('無事世帯/確認世帯/全世帯: ' + m.safeHouseholds + ' / ' + m.answered + ' / ' + m.total + '世帯 (在宅人数 ' + m.safeMembers + '名)');
 
       document.getElementById('kpiTitle4').innerText = isFullAdmin ? t('kpiTitle4Admin') : t('kpiTitle4');
-      document.getElementById('statDangerCount').innerText = isFullAdmin
-        ? (isEn ? ('Rescue ' + m.rescueHouseholds + ' / Supp ' + m.supportCount) : ('救助 ' + m.rescueHouseholds + ' / 要配慮 ' + m.supportCount))
-        : (isEn ? (m.rescueHouseholds + ' Units') : (m.rescueHouseholds + '世帯'));
+      document.getElementById('statDangerCount').innerText = isEn
+        ? (m.rescueHouseholds + ' Units')
+        : (m.rescueHouseholds + '世帯');
       document.getElementById('statEscapeDetail').innerText = isEn
-        ? ('Evac: ' + m.escapeHouseholds + ' / DoorTag: ' + m.doorTagHouseholds + ' / Safe: ' + m.safeHouseholds)
-        : ('避難中: ' + m.escapeHouseholds + ' / 掲出: ' + m.doorTagHouseholds + ' / 在宅無事: ' + m.safeHouseholds);
+        ? ('Self ' + m.rescueSelfCount + ' + Patrol ' + m.rescueProxyCount)
+        : ('回答 ' + m.rescueSelfCount + ' ＋ 巡回 ' + m.rescueProxyCount);
+      var legDoorEl = document.getElementById('legDoorIcons');
+      if (legDoorEl) {
+        legDoorEl.innerHTML = isEn
+          ? ('🚪Tag / ' + DOOR_STUCK_ICON + 'Door Jammed')
+          : ('🚪掲出 / ' + DOOR_STUCK_ICON + 'ドア不可');
+      }
 
       document.getElementById('statPower').innerText = m.powerOutages;
       document.getElementById('statWater').innerText = m.waterOutages;
@@ -3779,20 +3816,21 @@
 
       var rescueListEl = document.getElementById('rescueList');
       document.getElementById('rescueHeader').innerHTML = isEn
-        ? '<span>🆘 Rescue Requests / Evacuated / Door Jammed (' + m.dangerList.length + ')<\/span>'
-        : '<span>🆘 救助要請・避難中・ドア不可世帯 (' + m.dangerList.length + '件)<\/span>';
+        ? '<span>🆘 Rescue / Evacuated / Utility & Door Issues (' + m.dangerList.length + ')<\/span>'
+        : '<span>🆘 救助要請・避難中・ライフライン異常世帯 (' + m.dangerList.length + '件)<\/span>';
 
       if (m.dangerList.length === 0) {
         rescueListEl.innerText = isEn
-          ? 'No units currently reporting Rescue Request, Evacuated, or Door Jammed.'
-          : '現在、救助要請・避難中・ドア開放不可の世帯はありません。';
+          ? 'No units currently reporting Rescue Request, Evacuated, or Utility/Door Issues.'
+          : '現在、救助要請・避難中・ライフライン異常の世帯はありません。';
       } else {
         rescueListEl.innerHTML = '';
         m.dangerList.forEach(function(item) {
           var isRescue = (item.ans.safetyStatus === '救助要請' || item.ans.safetyStatus === '要支援');
+          var isEvac = (item.ans.safetyStatus === '避難中');
           var div = document.createElement('div');
-          div.style.background = isRescue ? '#fef2f2' : (item.ans.isDoorStuck ? '#fff7ed' : '#faf5ff');
-          div.style.border = '1px solid ' + (isRescue ? '#fca5a5' : (item.ans.isDoorStuck ? '#fdba74' : '#d8b4fe'));
+          div.style.background = isRescue ? '#fef2f2' : (item.ans.isDoorStuck ? '#fff7ed' : (isEvac ? '#faf5ff' : '#fffbeb'));
+          div.style.border = '1px solid ' + (isRescue ? '#fca5a5' : (item.ans.isDoorStuck ? '#fdba74' : (isEvac ? '#d8b4fe' : '#fcd34d')));
           div.style.borderRadius = '8px';
           div.style.padding = '0.75rem';
           div.style.marginBottom = '0.5rem';
@@ -3800,12 +3838,19 @@
           div.onclick = function() { openRoomModal(item.user, item.ans); };
           var unitTitle = isEn ? ('Unit ' + item.user.roomNumber) : (item.user.roomNumber + '号室');
           var stLabel = translateStatusLabel(item.ans.safetyStatus);
+          var statusColor = isRescue ? '#dc2626' : (isEvac ? '#7e22ce' : '#15803d');
           var proxyLabel = item.ans.isProxy ? (isEn ? ' [Admin Proxy]' : ' [管理者代行]') : '';
           var preSupportBadge = (isFullAdmin && item.user.needsSupport)
             ? ' <span style="background:#ffe4e6; color:#be123c; border:1px solid #fda4af; padding:1px 5px; border-radius:4px; font-size:0.7rem; font-weight:800;">🤝' + (isEn ? 'Pre-Reg Support' : '事前要配慮') + '<\/span>'
             : '';
+          var powerBadge = item.ans.isPowerOutage
+            ? ' <span style="background:#fef3c7; color:#92400e; border:1px solid #fcd34d; padding:1px 5px; border-radius:4px; font-size:0.7rem; font-weight:800;">⚡' + (isEn ? 'Power Outage' : '停電') + '<\/span>'
+            : '';
+          var waterBadge = item.ans.isWaterOutage
+            ? ' <span style="background:#e0f2fe; color:#075985; border:1px solid #7dd3fc; padding:1px 5px; border-radius:4px; font-size:0.7rem; font-weight:800;">💧' + (isEn ? 'Water Outage' : '断水・水漏れ') + '<\/span>'
+            : '';
           var doorStuckBadge = item.ans.isDoorStuck
-            ? ' <span style="background:#ffedd5; color:#9a3412; border:1px solid #fdba74; padding:1px 5px; border-radius:4px; font-size:0.7rem; font-weight:800;">🔒' + (isEn ? 'Door Jammed' : 'ドア開かず') + '<\/span>'
+            ? ' <span style="background:#ffedd5; color:#9a3412; border:1px solid #fdba74; padding:1px 5px; border-radius:4px; font-size:0.7rem; font-weight:800;">' + DOOR_STUCK_ICON + ' ' + (isEn ? 'Door Jammed' : 'ドア開かず') + '<\/span>'
             : '';
           var otherIssueBadge = item.ans.isOtherIssue
             ? ' <span style="background:#fef3c7; color:#92400e; border:1px solid #fcd34d; padding:1px 5px; border-radius:4px; font-size:0.7rem; font-weight:800;">⚠️' + (isEn ? 'Other Damage' : 'その他被害') + '<\/span>'
@@ -3816,7 +3861,7 @@
 
           div.innerHTML =
             '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.25rem;">' +
-              '<strong>' + unitTitle + ' — <span style="color:' + (isRescue ? '#dc2626' : '#7e22ce') + ';">' + stLabel + '<\/span>' + preSupportBadge + doorStuckBadge + otherIssueBadge + '<\/strong>' +
+              '<strong>' + unitTitle + ' — <span style="color:' + statusColor + ';">' + stLabel + '<\/span>' + preSupportBadge + powerBadge + waterBadge + doorStuckBadge + otherIssueBadge + '<\/strong>' +
               '<span style="font-size:0.75rem; color:#64748b;">' + safeSummary + '<\/span>' +
             '<\/div>' +
             '<div style="font-size:0.82rem; color:#334155; margin-top:0.25rem;">' + (item.ans.memo || '-') + '<\/div>';
@@ -3920,7 +3965,7 @@
           var proxyText = isEn ? 'Proxy' : '代行確認';
           var proxyTag = (ans && ans.isProxy) ? '<div class="proxy-indicator">' + proxyText + '<\/div>' : '';
           var supportBadge = (isFullAdmin && u.needsSupport) ? '🤝' : '';
-          var doorIcons = (ans && (ans.isDoorTag || rawStatus === '玄関ドア安否掲出中') ? '🚪' : '') + (ans && ans.isDoorStuck ? '🔒' : '') + (ans && ans.isOtherIssue ? '⚠️' : '');
+          var doorIcons = (ans && (ans.isDoorTag || rawStatus === '玄関ドア安否掲出中') ? '🚪' : '') + (ans && ans.isDoorStuck ? DOOR_STUCK_ICON : '') + (ans && ans.isOtherIssue ? '⚠️' : '');
           var subLine = status === '未回答'
             ? '👥-'
             : ('🆗' + ans.safeCount + '/' + ans.memberCount + (doorIcons ? ' ' + doorIcons : ''));
@@ -4007,6 +4052,9 @@
         : (APP_CONFIG.buildingNameJa + ' 管理組合【' + state.termTitle + '】防災対策本部');
       document.getElementById('reportTimestamp').innerText = new Date().toLocaleString(isEn ? 'en-US' : 'ja-JP');
       document.getElementById('reportModeLabel').innerText = state.isTrainingMode ? t('trainingModeBadge') : t('emergencyModeBadge');
+      document.getElementById('reportTitleTarget').innerText = isEn
+        ? ('Target: ' + m.total + ' Units')
+        : ('対象世帯 全' + m.total + '世帯');
       document.getElementById('reportTargetUnitsLabel').innerText = isEn
         ? ('All ' + m.total + ' Units (1F-7F)')
         : ('全' + m.total + '世帯 (1F〜7F)');
@@ -4033,15 +4081,14 @@
         : ('無事世帯/確認世帯/全世帯: ' + m.safeHouseholds + ' / ' + m.answered + ' / ' + m.total + '世帯 (在宅人数 ' + m.safeMembers + '名)');
 
       document.getElementById('repKpiDanger').innerText = isEn
-        ? ('Rescue ' + m.rescueHouseholds + ' / Supp ' + m.supportCount)
-        : ('救助 ' + m.rescueHouseholds + ' / 要配慮 ' + m.supportCount);
+        ? (m.rescueHouseholds + ' Units')
+        : (m.rescueHouseholds + '世帯');
       document.getElementById('repKpiDangerSub').innerText = isEn
-        ? ('Evac: ' + m.escapeHouseholds + ' / DoorTag: ' + m.doorTagHouseholds + ' / Safe: ' + m.safeHouseholds)
-        : ('避難: ' + m.escapeHouseholds + ' / 掲出: ' + m.doorTagHouseholds + ' / 在宅無事: ' + m.safeHouseholds);
+        ? ('Self ' + m.rescueSelfCount + ' + Patrol ' + m.rescueProxyCount)
+        : ('回答 ' + m.rescueSelfCount + ' ＋ 巡回 ' + m.rescueProxyCount);
 
-      document.getElementById('repKpiLifeline').innerText = isEn
-        ? ('⚡' + m.powerOutages + ' / 💧' + m.waterOutages + ' / 🔒' + m.doorStuckCount + ' / ⚠️' + m.otherIssueCount)
-        : ('⚡' + m.powerOutages + ' / 💧' + m.waterOutages + ' / 🔒' + m.doorStuckCount + ' / ⚠️' + m.otherIssueCount);
+      document.getElementById('repKpiLifeline').innerHTML =
+        '⚡' + m.powerOutages + ' / 💧' + m.waterOutages + ' / ' + DOOR_STUCK_ICON + m.doorStuckCount + ' / ⚠️' + m.otherIssueCount;
 
       document.getElementById('repMapBoxTitle').innerText = isEn
         ? ('🏢 Floor-by-Floor Unit Safety Matrix (' + m.total + ' Units)')
@@ -4086,7 +4133,7 @@
           // [v2.2 プライバシー保護] 印刷・PDF出力時はフロアマップ上で部屋番号を表示し、要配慮(🤝)バッジのみ非表示にする
           var icon = (u.isAdmin ? '👑' : (u.hasRegisteredEmail ? '✉' : ''));
           var pTag = (ans && ans.isProxy) ? (isEn ? '[P]' : '[代]') : '';
-          var extraIcons = (ans && (ans.isDoorTag || rawSt === '玄関ドア安否掲出中') ? '🚪' : '') + (ans && ans.isDoorStuck ? '🔒' : '') + (ans && ans.isOtherIssue ? '⚠️' : '');
+          var extraIcons = (ans && (ans.isDoorTag || rawSt === '玄関ドア安否掲出中') ? '🚪' : '') + (ans && ans.isDoorStuck ? DOOR_STUCK_ICON : '') + (ans && ans.isOtherIssue ? '⚠️' : '');
           var stShort = translateStatusLabel(status);
           var subText = status === '未回答'
             ? stShort
@@ -4108,25 +4155,29 @@
         : ('🆘 救助要請・設備異常 (' + m.dangerList.length + '件) ／ 🤝 事前要配慮 (' + m.supportListAll.length + '件)');
 
       var html = '';
-      // Section 1: Emergency (Rescue Request / Evacuated / Door Stuck / Other Issue)
+      // Section 1: Emergency (Rescue Request / Evacuated / Utility & Door Issues)
       html += '<div style="font-size:7.2pt; font-weight:800; color:#dc2626; margin:2px 0 3px;">' +
-        (isEn ? '🆘 Rescue Requests / Evacuated / Door & Other Issues' : '🆘 救助要請・避難中・ドア不可・その他異常（発災時対応）') +
+        (isEn ? '🆘 Rescue Requests / Evacuated / Utility & Door Issues' : '🆘 救助要請・避難中・ライフライン異常（発災時対応）') +
         '<\/div>';
       if (m.dangerList.length === 0) {
         html += '<div style="padding:4px 6px; color:#64748b; font-size:7.5pt; margin-bottom:5px;">' +
           (isEn ? 'None reported.' : '該当世帯なし') + '<\/div>';
       } else {
         html += isEn
-          ? '<table class="report-table" style="margin-bottom:6px;"><thead><tr><th style="width:48px;">Unit<\/th><th style="width:92px;">Status / Issues<\/th><th style="width:46px;">Safe<\/th><th>Notes<\/th><\/tr><\/thead><tbody>'
-          : '<table class="report-table" style="margin-bottom:6px;"><thead><tr><th style="width:48px;">部屋<\/th><th style="width:98px;">状態・異常<\/th><th style="width:46px;">在宅<\/th><th>状況メモ<\/th><\/tr><\/thead><tbody>';
+          ? '<table class="report-table" style="margin-bottom:6px;"><thead><tr><th style="width:48px;">Unit<\/th><th style="width:118px;">Status / Issues<\/th><th style="width:44px;">Safe<\/th><th>Notes<\/th><\/tr><\/thead><tbody>'
+          : '<table class="report-table" style="margin-bottom:6px;"><thead><tr><th style="width:48px;">部屋<\/th><th style="width:124px;">状態・障害種別<\/th><th style="width:44px;">在宅<\/th><th>状況メモ<\/th><\/tr><\/thead><tbody>';
         m.dangerList.forEach(function(item) {
           var isResc = (item.ans.safetyStatus === '救助要請' || item.ans.safetyStatus === '要支援');
-          var stuckBadge = item.ans.isDoorStuck ? (isEn ? ' 🔒Door' : ' 🔒ドア不可') : '';
+          var isEv = (item.ans.safetyStatus === '避難中');
+          var stClr = isResc ? '#dc2626' : (isEv ? '#7e22ce' : '#15803d');
+          var pwrBadge = item.ans.isPowerOutage ? (isEn ? ' ⚡Power' : ' ⚡停電') : '';
+          var wtrBadge = item.ans.isWaterOutage ? (isEn ? ' 💧Water' : ' 💧断水') : '';
+          var stuckBadge = item.ans.isDoorStuck ? (' ' + DOOR_STUCK_ICON + (isEn ? 'Door' : 'ドア不可')) : '';
           var otherBadge = item.ans.isOtherIssue ? (isEn ? ' ⚠️Other' : ' ⚠️その他') : '';
           var doorTagBadge = item.ans.isDoorTag ? ' 🚪' : '';
           html += '<tr>' +
             '<td><strong>' + (isEn ? ('#' + item.user.roomNumber) : (item.user.roomNumber + '号室')) + '<\/strong><\/td>' +
-            '<td style="color:' + (isResc ? '#dc2626' : '#7e22ce') + '; font-weight:800;">' + translateStatusLabel(item.ans.safetyStatus) + doorTagBadge + stuckBadge + otherBadge + '<\/td>' +
+            '<td style="color:' + stClr + '; font-weight:800;">' + translateStatusLabel(item.ans.safetyStatus) + doorTagBadge + pwrBadge + wtrBadge + stuckBadge + otherBadge + '<\/td>' +
             '<td>' + item.ans.safeCount + '/' + item.ans.memberCount + '<\/td>' +
             '<td>' + (item.ans.memo || '-') + '<\/td>' +
           '<\/tr>';
@@ -4150,7 +4201,7 @@
           var curSt = ans ? ans.safetyStatus : '未回答';
           var isRescToo = (curSt === '救助要請' || curSt === '要支援');
           var stBadge = isRescToo ? ('🆘' + translateStatusLabel(curSt)) : translateStatusLabel(curSt);
-          var extra = (ans && ans.isDoorStuck ? ' 🔒' : '') + (ans && ans.isOtherIssue ? ' ⚠️' : '');
+          var extra = (ans && ans.isDoorStuck ? (' ' + DOOR_STUCK_ICON) : '') + (ans && ans.isOtherIssue ? ' ⚠️' : '');
           var maskedRoomLabel = isEn ? '#***' : '***号室';
           html += '<tr>' +
             '<td><strong>' + maskedRoomLabel + '<\/strong><\/td>' +
