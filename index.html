@@ -2059,6 +2059,17 @@
     var pendingFlushInFlight = false;
     var connectionNoticeOpen = false;
 
+    function isCongestionError(err) {
+      var msg = (err && err.message ? err.message : String(err || '')).toLowerCase();
+      return msg.indexOf('too many scripts') !== -1 ||
+        msg.indexOf('too many times') !== -1 ||
+        msg.indexOf('simultaneous') !== -1 ||
+        msg.indexOf('429') !== -1 ||
+        msg.indexOf('timeout') !== -1 ||
+        msg.indexOf('同時') !== -1 ||
+        msg.indexOf('rate') !== -1;
+    }
+
     function gasCall(fnName, args, opts) {
       opts = opts || {};
       var retries = (typeof opts.retries === 'number') ? opts.retries : GAS_CALL_MAX_RETRY;
@@ -2113,7 +2124,22 @@
       function handleAttemptFailure(err) {
         if (finished) return;
         if (attempt <= retries) {
-          setTimeout(function() { if (!finished) run(); }, 1500 * attempt);
+          // 同時アクセス衝突を避けるため 3〜8秒のランダム秒数（ジッター）で自動再試行
+          var delayMs = Math.round(3000 + Math.random() * 5000);
+          var waitSec = Math.max(3, Math.round(delayMs / 1000));
+          if (!opts.silent) {
+            var en = (state.lang === 'en');
+            var congested = isCongestionError(err);
+            var msg = congested
+              ? (en
+                ? 'High traffic detected. Automatically retrying in ' + waitSec + 's... Please wait (' + attempt + '/' + retries + ')'
+                : 'アクセスが集中しています。' + waitSec + '秒後に自動で再接続します（このままお待ちください・' + attempt + '/' + retries + '）')
+              : (en
+                ? 'Connection unstable. Automatically retrying in ' + waitSec + 's... Please wait (' + attempt + '/' + retries + ')'
+                : '通信が不安定です。' + waitSec + '秒後に自動で再試行します（このままお待ちください・' + attempt + '/' + retries + '）');
+            showConnectionBanner(msg);
+          }
+          setTimeout(function() { if (!finished) run(); }, delayMs);
           return;
         }
         finishFailure(err);
@@ -2166,9 +2192,10 @@
       if (connectionNoticeOpen) return;
       connectionNoticeOpen = true;
       var en = (state.lang === 'en');
-      document.getElementById('connTroubleTitle').innerText = en
-        ? 'Could not connect to the server'
-        : 'サーバーと通信できませんでした';
+      var congested = isCongestionError(err);
+      document.getElementById('connTroubleTitle').innerText = congested
+        ? (en ? 'High traffic — please wait 5–10 seconds and retry' : 'アクセスが集中しています（5〜10秒後に再試行してください）')
+        : (en ? 'Could not connect to the server' : 'サーバーと通信できませんでした');
       document.getElementById('connTroubleBody').innerHTML = en
         ? 'Your answer is saved on this phone and will be <b>re-sent automatically</b> when the connection recovers.<br>' +
           'This often happens when the browser is signed in to <b>multiple Google accounts</b>. Please try:' +

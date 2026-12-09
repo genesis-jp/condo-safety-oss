@@ -304,11 +304,29 @@ function doGet(e) {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
+const INITIAL_DATA_CACHE_KEY = 'INITIAL_DATA_CACHE_V1';
+const INITIAL_DATA_CACHE_TTL_SEC = 20;
+
+function invalidateInitialDataCache_() {
+  try {
+    CacheService.getScriptCache().remove(INITIAL_DATA_CACHE_KEY);
+  } catch (e) {}
+}
+
 /**
  * 初期データの取得 (クライアント起動時に呼び出し)
  * Fetches initial household list, latest safety status, and system settings.
+ * ※発災直後の同時アクセス集中対策として CacheService（20秒キャッシュ）を使用し、
+ *   書き込み・設定変更時は即座にキャッシュを破棄して最新状態を保証します。
  */
 function getInitialData() {
+  try {
+    const cached = CacheService.getScriptCache().get(INITIAL_DATA_CACHE_KEY);
+    if (cached) {
+      return JSON.parse(cached);
+    }
+  } catch (e) {}
+
   initSpreadsheetIfNeeded();
   const ss = getTargetSpreadsheet();
   const statusSheet = ss.getSheetByName(SHEET_NAMES.STATUS);
@@ -402,7 +420,7 @@ function getInitialData() {
   }
   announcement = isTrainingMode ? trainingAnnouncement : emergencyAnnouncement;
 
-  return {
+  const result = {
     success: true,
     users: users,
     safetyAnswers: safetyAnswers,
@@ -414,6 +432,13 @@ function getInitialData() {
     allowResidentPublicMap: allowResidentPublicMap,
     adminRooms: adminRooms
   };
+  try {
+    const serialized = JSON.stringify(result);
+    if (serialized.length < 95000) {
+      CacheService.getScriptCache().put(INITIAL_DATA_CACHE_KEY, serialized, INITIAL_DATA_CACHE_TTL_SEC);
+    }
+  } catch (e) {}
+  return result;
 }
 
 /**
@@ -716,6 +741,7 @@ function submitSafetyAnswer(payload) {
     }
 
     if (cacheKey) cache.put(cacheKey, nowStr, 21600);
+    invalidateInitialDataCache_();
     return { success: true, timestamp: nowStr };
   } finally {
     lock.releaseLock();
@@ -795,6 +821,7 @@ function updateUserSupportFlag(roomNumber, needsSupport, supportNote) {
         break;
       }
     }
+    invalidateInitialDataCache_();
     return { success: updated };
   } finally {
     lock.releaseLock();
@@ -834,6 +861,7 @@ function updateTermAndAdminConfig(termTitle, adminRoomToEmailMap) {
         }
       }
     }
+    invalidateInitialDataCache_();
     return { success: true };
   } finally {
     lock.releaseLock();
@@ -869,6 +897,7 @@ function resetAllAnswers() {
   if (statusSheet && statusSheet.getLastRow() > 1) {
     statusSheet.getRange(2, 1, statusSheet.getLastRow() - 1, statusSheet.getLastColumn()).clearContent();
   }
+  invalidateInitialDataCache_();
   return { success: true };
 }
 
@@ -899,6 +928,7 @@ function upsertSetting(key, value, skipLock) {
       sheet.appendRow([keyStr, value]);
     }
     SpreadsheetApp.flush();
+    invalidateInitialDataCache_();
   } finally {
     if (lock) lock.releaseLock();
   }
