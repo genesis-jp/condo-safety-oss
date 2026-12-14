@@ -52,7 +52,7 @@ GitHub Pages 上で公開しているインタラクティブ・デモサイト�
 | ガイド | 内容 |
 |---|---|
 | **[📘 01. 導入手順書](./docs/01_setup_guide.md)** | Apps Scriptプロジェクト作成、スプレッドシート自動構築、Webアプリデプロイ、初期設定 |
-| **[🔐 02. Googleグループ・管理者認証ガイド](./docs/02_google_groups.md)** | 役員用Googleグループ作成、メンバー管理、パスキーによる管理者1対1認証の設定 |
+| **[🔐 02. Googleグループ・管理者認証ガイド](./docs/02_google_groups.md)** | 役員用Googleグループ作成、メンバー管理、役員の部屋番号とGoogleアカウントの1対1登録 |
 | **[🔄 03. 年次引き継ぎマニュアル](./docs/03_annual_handover.md)** | 年度末のURLローテーション、過年度データのアーカイブ保存、新旧理事の交代手順 |
 | **[🚨 04. 防災訓練・災害時運用ガイド](./docs/04_drill_operation.md)** | 訓練当日のタイムライン、未回答世帯への「管理者代行入力」、A4記録シート（縦・横）の印刷・PDF出力手順 |
 | **[🔑 05. 管理者ログイン設定ガイド](./docs/05_admin_login_setup.md)** | v2.6の管理者ログイン（Googleアカウント／パスキー）の設定、未確認アプリ警告などのトラブル対処 |
@@ -64,7 +64,7 @@ GitHub Pages 上で公開しているインタラクティブ・デモサイト�
 
 ### Step 1: マンションの階数・部屋番号・マンション名を設定する
 
-1. [`src/Code.gs`](./src/Code.gs) の先頭にある `DEFAULT_CONFIG`（23〜65行目付近）を、ご自身のマンションに合わせて書き換えます：
+1. [`src/Code.gs`](./src/Code.gs) の先頭にある `DEFAULT_CONFIG`を、ご自身のマンションに合わせて書き換えます：
    - `BUILDING_NAME_JA` / `BUILDING_NAME_EN`: マンション名（例: `サンプルレジデンス` / `Sunrise Condominium`）
    - `TERM_TITLE_JA` / `TERM_TITLE_EN`: 年度・期数（例: `2026年度 (第12期)` / `FY2026 (Term 12)`）
    - `DRIVE_ROOT_FOLDER_NAME`: Googleドライブの親フォルダ名（既定: `安否確認システム`）

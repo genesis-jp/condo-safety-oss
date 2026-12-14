@@ -50,7 +50,7 @@ Try the system right now in your browser! You can switch between **English** and
 Detailed operational guides are available in the [`docs/`](./docs/) directory:
 
 - **[📘 01. Setup Guide (`docs/01_setup_guide.md`)](./docs/01_setup_guide.md)** — Apps Script creation, automatic Spreadsheet setup, Web App deployment, and initial settings.
-- **[🔐 02. Google Groups & Passkey Admin Guide (`docs/02_google_groups.md`)](./docs/02_google_groups.md)** — Creating the board Google Group, member management, and 1-to-1 Passkey admin binding.
+- **[🔐 02. Google Groups & Admin Guide (`docs/02_google_groups.md`)](./docs/02_google_groups.md)** — Creating the board Google Group, member management, and 1-to-1 binding of board units to Google accounts.
 - **[🔄 03. Annual Handover Manual (`docs/03_annual_handover.md`)](./docs/03_annual_handover.md)** — Fiscal year URL rotation, data archiving, and board member transition checklist.
 - **[🚨 04. Safety Drill & Emergency Operation Guide (`docs/04_drill_operation.md`)](./docs/04_drill_operation.md)** — Drill day workflow, admin proxy reporting (`[代]`), and 1-page A4 report printing/PDF export.
 - **[🔑 05. Admin Login Setup (`docs/05_admin_login_setup.md`)](./docs/05_admin_login_setup.md)** — v2.6 admin login via Google account (passkey) and troubleshooting (Japanese).

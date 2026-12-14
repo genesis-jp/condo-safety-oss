@@ -3,8 +3,8 @@ created: 2026-11-08
 tags: [ai-generated, gemini-generated]
 ---
 
-# 🔐 02. Googleグループ設定・パスキー管理者1対1認証ガイド
-**Google Groups & Passkey 1-to-1 Admin Authentication Guide**
+# 🔐 02. Googleグループ設定・管理者1対1認証ガイド
+**Google Groups & 1-to-1 Admin Authentication (Google Account / Passkey) Guide**
 
 本システムでは、災害時や防災訓練時に全世帯の詳細情報（負傷・閉じ込め等の要配慮メモ）を閲覧・代行入力できる **「管理者モード（理事会・防災役員用）」** を備えています。
 
