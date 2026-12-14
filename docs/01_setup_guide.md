@@ -129,7 +129,7 @@ var APP_CONFIG = {
 | **`t_safety_logs`** | 住民および管理者による安否報告の全履歴ログ（追記型） |
 | **`t_audit_logs`** | 管理者ログイン、モード切替、全件リセット等のセキュリティ監査ログ |
 | **`m_settings`** | システム設定値（`TERM_TITLE`, `ADMIN_ROOMS`, `TRAINING_MODE`, `ALLOW_RESIDENT_PUBLIC_MAP` [初期値 `false`], `SYSTEM_ANNOUNCEMENT`） |
-| **`m_passkeys`** | 管理者ごとの WebAuthn パスキー Credential ID 登録テーブル（v2.0〜） |
+| **`m_passkeys`** | v2.5以前のパスキー登録テーブル（v2.6では使用しません。削除可） |
 
 > 🔒 **Googleドライブの共有設定に関する重要なセキュリティ仕様**
 > Googleドライブ上の `安否確認システム` フォルダやスプレッドシートを、**住民向けに「リンクを知っている全員に共有」する必要はありません（非公開のままで動作します）**。
@@ -169,3 +169,4 @@ var APP_CONFIG = {
 
 ## 🔗 次のステップ
 - 理事会メンバーのGoogleグループ作成とパスキー1対1認証の設定は **[02. Googleグループ・管理者認証ガイド](./02_google_groups.md)** へ進んでください。
+- 管理者ログイン（Googleアカウント／パスキー）の設定は **[05. 管理者ログイン設定ガイド](./05_admin_login_setup.md)** へ進んでください（v2.6〜、必須）。
