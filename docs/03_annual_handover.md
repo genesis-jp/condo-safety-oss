@@ -77,7 +77,7 @@ const DEFAULT_CONFIG = {
 ```
 
 #### ② `index.html` の `APP_CONFIG` を更新
-`index.html` 内の `APP_CONFIG`（1226行目付近）の `termTitleJa`, `termTitleEn`, `adminRoomToEmail` も同じ内容に更新し、`Ctrl + S`（Macは `Cmd + S`）で両ファイルを保存します。
+`index.html` 内の `APP_CONFIG` の `termTitleJa`, `termTitleEn`, `adminRooms`（役員の部屋番号のみ。メールアドレスは書きません）も同じ内容に更新し、`Ctrl + S`（Macは `Cmd + S`）で両ファイルを保存します。
 
 ---
 
@@ -90,6 +90,7 @@ const DEFAULT_CONFIG = {
    - **アクセスできるユーザー**: **`全員 (Anyone)`**
 3. **「デプロイ」** を押し、発行された新しいWebアプリURL（`https://script.google.com/macros/s/<NEW_DEPLOYMENT_ID>/exec`）を控え、ブラウザで1回開きます。
 4. ブラウザで開いた瞬間に、Googleドライブ内に **`安否確認システム > 2027年版`** フォルダと **`マンション安否確認データベース_2027年度`** が自動作成されます。
+5. **管理者ログインの再設定（v2.6〜）**: 新プロジェクトで関数 `setupAdminLoginSecret` を実行し、表示された `ADMIN_TICKET_SECRET` を管理者ログイン用プロジェクトのスクリプトプロパティに上書きします。同じく `MAIN_APP_URL` を新しいURLに変更し、新プロジェクトのスクリプトプロパティに `ADMIN_LOGIN_URL` を登録します（詳細は [05. 管理者ログイン設定ガイド](./05_admin_login_setup.md)）。
 
 > 💡 **世帯マスタ（PINコードやメール登録有無）を前年度から引き継ぎたい場合**
 > 各戸で独自に変更したPINコード（`pin_code`）やメール登録状況（`has_registered_email`）をそのまま引き継ぎたい場合は、旧年度（2026年版）のスプレッドシートの `m_users` シートをコピーし、新年度（2027年版）の `m_users` シートへ値のみ貼り付けた上で、**F列（`is_admin`）とC列（`primary_email`）のみ新任役員に合わせて更新**してください。

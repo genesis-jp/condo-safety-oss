@@ -1,8 +1,16 @@
 /**
  * ============================================================================
- * 🏢 マンション・集合住宅 安否確認システム (Open Source Edition v2.5)
+ * 🏢 マンション・集合住宅 安否確認システム (Open Source Edition v2.6)
  * Condo / Apartment Resident Safety Check System — Google Apps Script Backend
  * ============================================================================
+ *
+ * [v2.6 セキュリティ強化]
+ * - すべての画面用サーバー関数でセッショントークン（HMAC署名）を検証。未ログイン・住民は管理操作不可
+ * - 住民のPIN照合をサーバーへ移動。未ログイン時に氏名・メール・PIN・要配慮情報・メモを返さない
+ * - 管理者ログインを「Googleアカウント（パスキー）」に変更（別プロジェクト admin-login/ を経由）
+ * - スプレッドシートへの数式インジェクション対策、監査ログの操作者をサーバー側で決定
+ * - 他サイトへの埋め込み（ALLOWALL）を廃止
+ * 導入手順は docs/05_admin_login_setup.md を参照してください。
  *
  * [毎年の年度更新・URL切替手順]
  * 1. スプレッドシートの「m_settings」シートで TERM_TITLE（例: 2027年度 第13期）と ADMIN_ROOMS を更新。
@@ -57,6 +65,10 @@ const DEFAULT_CONFIG = {
     '611': 'board611@example.com'
   },
 
+  // 6-2. [v2.6] 部屋番号に紐づかない管理者アカウント（管理組合の共用アカウント等）: { 'メール': '表示上の部屋番号' }
+  //      ※Googleアカウントへのログインによる本人確認が必須です（入力しただけでは入れません）
+  EXTRA_ADMIN_EMAILS: {},
+
   // 7. 一般世帯への全体安否マップ（個人情報マスク済み）の閲覧公開初期値（デフォルト: 非表示）
   ALLOW_RESIDENT_PUBLIC_MAP: false
 };
@@ -86,8 +98,8 @@ function isEmergencyDefaultAnnouncementText(msg) {
   );
 }
 
-function getSettingValue(key) {
-  const ss = getTargetSpreadsheet();
+function getSettingValue_(key) {
+  const ss = getTargetSpreadsheet_();
   const sheet = ss.getSheetByName(SHEET_NAMES.SETTINGS);
   if (!sheet || sheet.getLastRow() < 2) return '';
   const keyStr = String(key).trim();
@@ -233,7 +245,7 @@ function buildDefaultPinCode(roomNumber) {
  * Googleドライブ内の「安否確認システム ＞ 2026年版」フォルダを取得（未作成なら自動生成）
  * Gets or creates the annual folder inside Google Drive.
  */
-function getOrCreateYearFolder() {
+function getOrCreateYearFolder_() {
   const rootIter = DriveApp.getFoldersByName(DEFAULT_CONFIG.DRIVE_ROOT_FOLDER_NAME);
   const rootFolder = rootIter.hasNext()
     ? rootIter.next()
@@ -251,11 +263,11 @@ function getOrCreateYearFolder() {
  * データベース用スプレッドシートを取得（未作成なら年度フォルダ内に自動生成）
  * Gets or creates the target Google Spreadsheet inside the annual folder.
  */
-function getTargetSpreadsheet() {
+function getTargetSpreadsheet_() {
   let ss = SpreadsheetApp.getActiveSpreadsheet();
   if (ss) return ss;
 
-  const yearFolder = getOrCreateYearFolder();
+  const yearFolder = getOrCreateYearFolder_();
   const props = PropertiesService.getScriptProperties();
   const propKey = 'SPREADSHEET_ID_' + DEFAULT_CONFIG.DRIVE_YEAR_FOLDER_NAME;
   const savedId = props.getProperty(propKey);
@@ -295,14 +307,34 @@ function getTargetSpreadsheet() {
 /**
  * Webアプリ画面の描画 (index.html を返す)
  * Serves the main web application HTML.
+ * [v2.6] 他サイトへの埋め込み（クリックジャッキング）を防ぐため ALLOWALL を廃止
  */
 function doGet(e) {
-  initSpreadsheetIfNeeded();
+  initSpreadsheetIfNeeded_();
   return HtmlService.createHtmlOutputFromFile('index')
     .setTitle(DEFAULT_CONFIG.BUILDING_NAME_JA + ' 安否確認システム / ' + DEFAULT_CONFIG.BUILDING_NAME_EN + ' Safety Check')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
+
+/* ============================================================================
+ * [v2.6] 認証・セッション（サーバー側で検証）
+ * ----------------------------------------------------------------------------
+ * - google.script.run から呼べる関数は、第1引数にセッショントークンを受け取り、
+ *   サーバー側で「誰が・どの権限で」呼んでいるかを必ず確認します。
+ * - トークンはスクリプトプロパティ SESSION_SECRET（初回自動生成）による HMAC 署名付き。
+ *   全員を強制ログアウトしたい場合は SESSION_SECRET を削除してください（次回自動で再生成）。
+ * - 住民: 部屋番号 + PIN をサーバーで照合（10回失敗で15分ロック）。
+ * - 管理者: Googleアカウント（パスキー）でログイン。下記「管理者ログイン」参照。
+ * - 末尾が _ の関数は google.script.run から呼べない内部関数です。
+ * ============================================================================ */
+
+const RESIDENT_SESSION_TTL_SEC = 60 * 60 * 24 * 30; // 住民: 30日
+const ADMIN_SESSION_TTL_SEC = 60 * 60 * 12;          // 管理者: 12時間
+const PIN_MAX_FAILS = 10;
+const PIN_LOCK_SEC = 15 * 60;
+const ALLOWED_STATUSES = ['無事在宅', '無事', '玄関ドア安否掲出中', '救助要請', '要支援', '避難中'];
+const AUTH_REQUIRED = { success: false, error: 'AUTH_REQUIRED' };
+const FORBIDDEN = { success: false, error: 'FORBIDDEN' };
 
 const INITIAL_DATA_CACHE_KEY = 'INITIAL_DATA_CACHE_V1';
 const INITIAL_DATA_CACHE_TTL_SEC = 20;
@@ -313,22 +345,406 @@ function invalidateInitialDataCache_() {
   } catch (e) {}
 }
 
+function isValidWebAppUrl_(url) {
+  const u = String(url || '').trim();
+  if (!u) return true;
+  return /^https:\/\/script\.google\.com\/(a\/macros\/[A-Za-z0-9.-]+|macros)\/s\/[A-Za-z0-9_-]+\/exec(\?[A-Za-z0-9=&_-]*)?$/.test(u);
+}
+
+function getSessionSecret_() {
+  const props = PropertiesService.getScriptProperties();
+  let secret = props.getProperty('SESSION_SECRET');
+  if (!secret) {
+    secret = randomKey_();
+    props.setProperty('SESSION_SECRET', secret);
+  }
+  return secret;
+}
+
+function randomKey_() {
+  return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+}
+
+function bytesToHex_(bytes) {
+  return bytes.map(function(b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+
+function sha256Hex_(text) {
+  return bytesToHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text), Utilities.Charset.UTF_8));
+}
+
+function safeEquals_(a, b) {
+  a = String(a || '');
+  b = String(b || '');
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function signToken_(payload) {
+  const body = Utilities.base64EncodeWebSafe(JSON.stringify(payload), Utilities.Charset.UTF_8);
+  const sig = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(body, getSessionSecret_()));
+  return body + '.' + sig;
+}
+
+function readToken_(token) {
+  return readSignedPayload_(token, getSessionSecret_());
+}
+
+function readSignedPayload_(token, secret) {
+  const str = String(token || '');
+  const dot = str.indexOf('.');
+  if (dot <= 0) return null;
+  const body = str.slice(0, dot);
+  const sig = str.slice(dot + 1);
+  const expected = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(body, secret));
+  if (!safeEquals_(sig, expected)) return null;
+  try {
+    const payload = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(body)).getDataAsString('UTF-8'));
+    if (!payload || Number(payload.exp || 0) < Date.now()) return null;
+    return payload;
+  } catch (e) {
+    return null;
+  }
+}
+
 /**
- * 初期データの取得 (クライアント起動時に呼び出し)
- * Fetches initial household list, latest safety status, and system settings.
- * ※発災直後の同時アクセス集中対策として CacheService（20秒キャッシュ）を使用し、
- *   書き込み・設定変更時は即座にキャッシュを破棄して最新状態を保証します。
+ * セッションを検証して { role, room, email } を返す（無効なら null）。
+ * 管理者は呼び出しのたびに「現在も管理者か」を確認（10分キャッシュ）。退任・解除後は使えません。
  */
-function getInitialData() {
+function getSession_(token) {
+  const p = readToken_(token);
+  if (!p) return null;
+  if (p.role === 'resident' && p.room) {
+    return { role: 'resident', room: String(p.room), email: '' };
+  }
+  if (p.role === 'admin' && p.email) {
+    const adm = resolveAdminByEmailCached_(p.email);
+    if (!adm) return null;
+    return { role: 'admin', room: adm.room, email: adm.email };
+  }
+  return null;
+}
+
+function requireAdmin_(token) {
+  const s = getSession_(token);
+  return (s && s.role === 'admin') ? s : null;
+}
+
+function actorLabel_(session) {
+  if (!session) return 'Anonymous';
+  return session.role === 'admin'
+    ? ('Unit ' + session.room + ' (' + session.email + ')')
+    : ('Unit ' + session.room + ' (PIN)');
+}
+
+function normalizeEmail_(email) {
+  return String(email || '').trim().toLowerCase();
+}
+
+function isValidEmail_(email) {
+  return /^[^\s@,;<>"']+@[^\s@,;<>"']+\.[^\s@,;<>"']+$/.test(String(email || ''));
+}
+
+/**
+ * スプレッドシートのセルへ書く文字列の無害化（数式インジェクション対策）と長さ制限
+ */
+function safeCell_(value, maxLen) {
+  let s = (value === undefined || value === null) ? '' : String(value);
+  if (maxLen && s.length > maxLen) s = s.slice(0, maxLen);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return s;
+}
+
+function clampInt_(value, min, max, fallback) {
+  const n = parseInt(value, 10);
+  if (isNaN(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function getActiveAdminRooms_(ss) {
+  let rooms = DEFAULT_CONFIG.ADMIN_ROOMS.slice();
+  const sheet = ss.getSheetByName(SHEET_NAMES.SETTINGS);
+  if (sheet && sheet.getLastRow() > 1) {
+    const rows = sheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]) === 'ADMIN_ROOMS' && String(rows[i][1] || '').trim()) {
+        rooms = String(rows[i][1]).split(',').map(function(s) { return s.trim(); }).filter(Boolean);
+        break;
+      }
+    }
+  }
+  return rooms;
+}
+
+/**
+ * メールアドレスが管理者かどうかを判定し、{ email, room } を返す（管理者でなければ null）
+ * ※この関数は「本人確認済みのメールアドレス」に対してのみ使うこと（Googleログインのチケット検証後）
+ */
+function resolveAdminByEmail_(email) {
+  const target = normalizeEmail_(email);
+  if (!target) return null;
+
+  const extra = DEFAULT_CONFIG.EXTRA_ADMIN_EMAILS || {};
+  for (const e in extra) {
+    if (normalizeEmail_(e) === target) return { email: target, room: String(extra[e]) };
+  }
+
+  const ss = getTargetSpreadsheet_();
+  const usersSheet = ss.getSheetByName(SHEET_NAMES.USERS);
+  if (usersSheet && usersSheet.getLastRow() > 1) {
+    const rows = usersSheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (Boolean(rows[i][5]) && normalizeEmail_(rows[i][2]) === target) {
+        return { email: target, room: String(rows[i][0]).trim() };
+      }
+    }
+  }
+
+  const activeAdminRooms = getActiveAdminRooms_(ss);
+  for (const r in DEFAULT_CONFIG.ADMIN_ROOM_TO_EMAIL) {
+    if (normalizeEmail_(DEFAULT_CONFIG.ADMIN_ROOM_TO_EMAIL[r]) === target && activeAdminRooms.indexOf(r) !== -1) {
+      return { email: target, room: r };
+    }
+  }
+
+  let isGroupAdmin = false;
+  if (DEFAULT_CONFIG.ADMIN_GOOGLE_GROUP && DEFAULT_CONFIG.ADMIN_GOOGLE_GROUP.indexOf('example') === -1 && DEFAULT_CONFIG.ADMIN_GOOGLE_GROUP.indexOf('your-condo') === -1) {
+    try {
+      const g = GroupsApp.getGroupByEmail(DEFAULT_CONFIG.ADMIN_GOOGLE_GROUP);
+      if (g && g.hasUser(target)) isGroupAdmin = true;
+    } catch (e) {}
+  }
+  if (!isGroupAdmin && DEFAULT_CONFIG.RESIDENT_GOOGLE_GROUP && DEFAULT_CONFIG.RESIDENT_GOOGLE_GROUP.indexOf('example') === -1) {
+    try {
+      const g = GroupsApp.getGroupByEmail(DEFAULT_CONFIG.RESIDENT_GOOGLE_GROUP);
+      if (g) {
+        const role = g.getRole(target);
+        if (role === GroupsApp.Role.OWNER || role === GroupsApp.Role.MANAGER) isGroupAdmin = true;
+      }
+    } catch (e) {}
+  }
+  // 役員グループ／オーナー権限はあるが部屋番号に未紐付けの場合は、管理者部屋リストの先頭として扱う
+  if (isGroupAdmin) return { email: target, room: String(activeAdminRooms[0] || '-') };
+  return null;
+}
+
+function resolveAdminByEmailCached_(email) {
+  const target = normalizeEmail_(email);
+  const cache = CacheService.getScriptCache();
+  const key = 'admchk_' + sha256Hex_(target).slice(0, 32);
+  const hit = cache.get(key);
+  if (hit) {
+    if (hit === 'NO') return null;
+    try { return JSON.parse(hit); } catch (e) {}
+  }
+  const adm = resolveAdminByEmail_(target);
+  cache.put(key, adm ? JSON.stringify(adm) : 'NO', 600);
+  return adm;
+}
+
+function clearAdminCheckCache_() {
+  // 管理者構成の変更時は、キャッシュ切れ（最大10分）を待たずに反映させるためキーを無効化
+  try {
+    const cache = CacheService.getScriptCache();
+    const ss = getTargetSpreadsheet_();
+    const emails = {};
+    const usersSheet = ss.getSheetByName(SHEET_NAMES.USERS);
+    if (usersSheet && usersSheet.getLastRow() > 1) {
+      usersSheet.getDataRange().getValues().slice(1).forEach(function(r) { if (r[2]) emails[normalizeEmail_(r[2])] = true; });
+    }
+    Object.keys(DEFAULT_CONFIG.ADMIN_ROOM_TO_EMAIL).forEach(function(r) { emails[normalizeEmail_(DEFAULT_CONFIG.ADMIN_ROOM_TO_EMAIL[r])] = true; });
+    cache.removeAll(Object.keys(emails).map(function(e) { return 'admchk_' + sha256Hex_(e).slice(0, 32); }));
+  } catch (e) {}
+}
+
+function findUserRow_(ss, roomStr) {
+  const usersSheet = ss.getSheetByName(SHEET_NAMES.USERS);
+  if (!usersSheet || usersSheet.getLastRow() < 2) return null;
+  const rows = usersSheet.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]).trim() === roomStr) return rows[i];
+  }
+  return null;
+}
+
+/**
+ * 住民ログイン（部屋番号 + PIN をサーバーで照合）
+ */
+function loginResident(_token, roomNumber, pinCode) {
+  const roomStr = String(roomNumber || '').trim().slice(0, 20);
+  const pinStr = String(pinCode || '').trim().slice(0, 40);
+  if (!roomStr || !pinStr) return { success: false, error: 'INVALID_CREDENTIALS' };
+
+  const cache = CacheService.getScriptCache();
+  const failKey = 'pinfail_' + sha256Hex_(roomStr).slice(0, 32);
+  const fails = Number(cache.get(failKey) || 0);
+  if (fails >= PIN_MAX_FAILS) {
+    return { success: false, error: 'LOCKED' };
+  }
+
+  const ss = getTargetSpreadsheet_();
+  const row = findUserRow_(ss, roomStr);
+  const expectedPin = row ? String(row[4] || buildDefaultPinCode(roomStr)).trim() : '';
+  // スプレッドシートが "0305" を数値 305 に変換している場合があるため、数字だけのPINは先頭の0を無視して比較
+  const normPin = function(v) { return /^\d+$/.test(v) ? v.replace(/^0+/, '') : v; };
+  if (!row || !expectedPin || !safeEquals_(normPin(pinStr), normPin(expectedPin))) {
+    cache.put(failKey, String(fails + 1), PIN_LOCK_SEC);
+    writeAuditLog_({ actionType: 'RESIDENT_LOGIN_FAILED', actor: 'Unit ' + roomStr + ' (PIN)', targetRoom: roomStr, detail: 'PIN mismatch (' + (fails + 1) + ')' });
+    return { success: false, error: 'INVALID_CREDENTIALS' };
+  }
+  cache.remove(failKey);
+
+  const exp = Date.now() + RESIDENT_SESSION_TTL_SEC * 1000;
+  const token = signToken_({ role: 'resident', room: roomStr, exp: exp });
+  writeAuditLog_({ actionType: 'RESIDENT_LOGIN_SUCCESS', actor: 'Unit ' + roomStr + ' (PIN)', targetRoom: roomStr, detail: 'Resident login success' });
+  return { success: true, token: token, role: 'resident', roomNumber: roomStr, expiresAt: exp };
+}
+
+/**
+ * 管理者ログイン（Googleアカウント／パスキー）
+ * ----------------------------------------------------------------------------
+ * GASの画面は Google のサンドボックス iframe 内で動くため、iframe 内では端末パスキー（WebAuthn）が
+ * ブラウザの制限で使えません。そこで別プロジェクトの小さな「管理者ログイン用Webアプリ」
+ * （AdminLogin.gs：実行ユーザー＝アクセスしているユーザー、アクセス＝Googleアカウントを持つ全員）で
+ * Googleにログインしてもらい、Googleが確認したメールアドレスを署名付きチケットにして本体へ戻します。
+ * Googleアカウントにパスキーを設定していれば、Googleのログインは端末のパスキー（顔・指紋）で行われます。
+ *
+ * - チケットは ADMIN_TICKET_SECRET（本体とログイン用の両方のスクリプトプロパティに同じ値）で HMAC 署名
+ * - 有効期限3分・1回限り・ログインを開始した端末（nonce）でのみ有効
+ */
+const ADMIN_TICKET_MAX_AGE_MS = 3 * 60 * 1000;
+
+function getAdminLoginUrl_() {
+  const url = String(PropertiesService.getScriptProperties().getProperty('ADMIN_LOGIN_URL') || '').replace(/[\s\u3000"'“”‘’]/g, '');
+  return isValidWebAppUrl_(url) ? url : '';
+}
+
+function loginAdminWithGoogleTicket(_token, ticket, nonce) {
+  const secret = String(PropertiesService.getScriptProperties().getProperty('ADMIN_TICKET_SECRET') || '').replace(/[\s\u3000"'“”‘’]/g, '');
+  if (secret.length < 32) return { success: false, error: 'LOGIN_NOT_CONFIGURED' };
+
+  const p = readSignedPayload_(ticket, secret);
+  const nonceStr = String(nonce || '');
+  if (!p || !p.email || !p.jti || !nonceStr || !safeEquals_(String(p.n || ''), nonceStr)) {
+    writeAuditLog_({ actionType: 'ADMIN_GOOGLE_LOGIN_REJECTED', actor: String((p && p.email) || 'unknown'), targetRoom: '-', detail: 'Invalid / expired / foreign ticket' });
+    return { success: false, error: 'INVALID_TICKET' };
+  }
+  if (Number(p.iat || 0) + ADMIN_TICKET_MAX_AGE_MS < Date.now()) return { success: false, error: 'INVALID_TICKET' };
+
+  const cache = CacheService.getScriptCache();
+  const usedKey = 'tkt_' + sha256Hex_(String(p.jti)).slice(0, 32);
+  if (cache.get(usedKey)) return { success: false, error: 'INVALID_TICKET' };
+  cache.put(usedKey, '1', 600);
+
+  const adm = resolveAdminByEmail_(p.email);
+  if (!adm) {
+    writeAuditLog_({ actionType: 'ADMIN_GOOGLE_LOGIN_REJECTED', actor: normalizeEmail_(p.email), targetRoom: '-', detail: 'Not an admin' });
+    return { success: false, error: 'NOT_ADMIN', email: normalizeEmail_(p.email) };
+  }
+  const exp = Date.now() + ADMIN_SESSION_TTL_SEC * 1000;
+  const token = signToken_({ role: 'admin', email: adm.email, exp: exp });
+  writeAuditLog_({ actionType: 'ADMIN_LOGIN_SUCCESS', actor: adm.email, targetRoom: adm.room, detail: 'Google account login' });
+  return { success: true, token: token, role: 'admin', email: adm.email, roomNumber: adm.room, expiresAt: exp };
+}
+
+/**
+ * 【初回設定】GASエディタでこの関数を1回実行してください。
+ * 共有用の ADMIN_TICKET_SECRET を作成し、実行ログに表示します（ログイン用プロジェクトへ貼り付ける値）。
+ */
+function setupAdminLoginSecret() {
+  assertEditorRun_();
+  const props = PropertiesService.getScriptProperties();
+  let secret = props.getProperty('ADMIN_TICKET_SECRET');
+  if (!secret) {
+    secret = randomKey_();
+    props.setProperty('ADMIN_TICKET_SECRET', secret);
+  }
+  Logger.log('ADMIN_TICKET_SECRET = ' + secret);
+  Logger.log('この値を「管理者ログイン用」プロジェクトのスクリプトプロパティ ADMIN_TICKET_SECRET に貼り付けてください。');
+  Logger.log('本体の WebアプリURL（MAIN_APP_URL に設定）: ' + ScriptApp.getService().getUrl());
+}
+
+/* ============================================================================
+ * 初期データの取得 (クライアント起動時・ログイン後に呼び出し)
+ * [v2.6] 返すデータを権限ごとに絞り込み
+ * - 未ログイン: 部屋番号の一覧・お知らせ・モードのみ（全体マップ公開時は安否状況のみ）
+ * - 住民      : 上記 ＋ 自室の回答内容
+ * - 管理者    : 全データ（氏名・メール・要配慮情報・メモを含む）
+ * ※PINコードは誰にも返しません
+ * ============================================================================ */
+function getInitialData(token) {
+  const session = getSession_(token);
+  const isAdmin = Boolean(session && session.role === 'admin');
+  const ownRoom = session ? session.room : '';
+  const full = getFullInitialData_();
+
+  const safetyAnswers = {};
+  Object.keys(full.safetyAnswers).forEach(function(roomStr) {
+    const src = full.safetyAnswers[roomStr];
+    const isFull = isAdmin || roomStr === ownRoom;
+    if (!isFull && !full.allowResidentPublicMap) return;
+    const ans = Object.assign({}, src);
+    if (!isFull) {
+      delete ans.memo;
+      delete ans.updatedBy;
+    }
+    safetyAnswers[roomStr] = ans;
+  });
+
+  const adminRoomToEmail = {};
+  const users = full.users.map(function(src) {
+    const u = {
+      roomNumber: src.roomNumber,
+      floor: src.floor,
+      memberCount: src.memberCount,
+      isAdmin: src.isAdmin,
+      hasRegisteredEmail: src.hasRegisteredEmail,
+      needsSupport: false,
+      supportNote: ''
+    };
+    if (isAdmin) {
+      u.ownerName = src.ownerName;
+      u.primaryEmail = src.primaryEmail;
+      u.needsSupport = src.needsSupport;
+      u.supportNote = src.supportNote;
+      if (src.isAdmin && src.primaryEmail) adminRoomToEmail[src.roomNumber] = src.primaryEmail;
+    }
+    return u;
+  });
+
+  const result = {
+    success: true,
+    role: session ? session.role : 'guest',
+    sessionValid: Boolean(session),
+    users: users,
+    safetyAnswers: safetyAnswers,
+    isTrainingMode: full.isTrainingMode,
+    announcement: full.announcement,
+    trainingAnnouncement: full.trainingAnnouncement,
+    emergencyAnnouncement: full.emergencyAnnouncement,
+    termTitle: full.termTitle,
+    allowResidentPublicMap: full.allowResidentPublicMap,
+    adminRooms: full.adminRooms,
+    adminLoginUrl: getAdminLoginUrl_()
+  };
+  if (isAdmin) result.adminRoomToEmail = adminRoomToEmail;
+  return result;
+}
+
+/**
+ * 全データの読込（内部用）。発災直後の同時アクセス集中対策として CacheService（20秒）を使用し、
+ * 書き込み・設定変更時は即座にキャッシュを破棄します。※PINコードはキャッシュにも含めません
+ */
+function getFullInitialData_() {
   try {
     const cached = CacheService.getScriptCache().get(INITIAL_DATA_CACHE_KEY);
-    if (cached) {
-      return JSON.parse(cached);
-    }
+    if (cached) return JSON.parse(cached);
   } catch (e) {}
 
-  initSpreadsheetIfNeeded();
-  const ss = getTargetSpreadsheet();
+  initSpreadsheetIfNeeded_();
+  const ss = getTargetSpreadsheet_();
   const statusSheet = ss.getSheetByName(SHEET_NAMES.STATUS);
   const settingsSheet = ss.getSheetByName(SHEET_NAMES.SETTINGS);
   const usersSheet = ss.getSheetByName(SHEET_NAMES.USERS);
@@ -374,7 +790,6 @@ function getInitialData() {
           ownerName: String(ownerName || ''),
           primaryEmail: String(primaryEmail || ''),
           memberCount: Number(memberCount || 2),
-          pinCode: String(pinCode || buildDefaultPinCode(roomStr)),
           isAdmin: Boolean(isAdmin),
           hasRegisteredEmail: Boolean(hasRegisteredEmail),
           needsSupport: Boolean(needsSupport),
@@ -421,7 +836,6 @@ function getInitialData() {
   announcement = isTrainingMode ? trainingAnnouncement : emergencyAnnouncement;
 
   const result = {
-    success: true,
     users: users,
     safetyAnswers: safetyAnswers,
     isTrainingMode: isTrainingMode,
@@ -442,240 +856,41 @@ function getInitialData() {
 }
 
 /**
- * 管理者ログイン時のGoogleアカウント1対1照合（他室の選択・なりすまし防止）
- * Verifies whether the Google email is registered as an Admin and returns its 1-to-1 bound Unit Number.
+ * 安否回答の登録・上書き保存
+ * [v2.6] 住民は自室のみ、管理者は全室（代行入力）。記録者名はサーバー側で決定。
  */
-function verifyAdminRoleByGoogleSession(clientEmailInput) {
-  const sessionEmail = String(Session.getActiveUser().getEmail() || '').trim().toLowerCase();
-  const targetEmail = String(clientEmailInput || sessionEmail || '').trim().toLowerCase();
+function submitSafetyAnswer(token, payload) {
+  const session = getSession_(token);
+  if (!session) return AUTH_REQUIRED;
+  payload = payload || {};
 
-  if (!targetEmail) {
-    return { isAdmin: false, email: '', roomNumber: null, reason: 'NO_EMAIL' };
-  }
+  const roomStr = String(payload.roomNumber || '').trim();
+  const isAdmin = session.role === 'admin';
+  if (!roomStr || (!isAdmin && roomStr !== session.room)) return FORBIDDEN;
 
-  // 1. スプレッドシートの m_users シートからメールアドレスで部屋番号を1対1逆引き
-  const ss = getTargetSpreadsheet();
-  const usersSheet = ss.getSheetByName(SHEET_NAMES.USERS);
-  let matchedRoom = null;
-
-  if (usersSheet && usersSheet.getLastRow() > 1) {
-    const rows = usersSheet.getDataRange().getValues();
-    for (let i = 1; i < rows.length; i++) {
-      const room = String(rows[i][0]).trim();
-      const email = String(rows[i][2]).trim().toLowerCase();
-      const isAdmin = Boolean(rows[i][5]);
-      if (isAdmin && email && email === targetEmail) {
-        matchedRoom = room;
-        break;
-      }
-    }
-  }
-
-  // 2. m_settings の ADMIN_ROOMS 取得（未設定時は DEFAULT_CONFIG.ADMIN_ROOMS）
-  let activeAdminRooms = DEFAULT_CONFIG.ADMIN_ROOMS.slice();
-  const settingsSheet = ss.getSheetByName(SHEET_NAMES.SETTINGS);
-  if (settingsSheet && settingsSheet.getLastRow() > 1) {
-    const sRows = settingsSheet.getDataRange().getValues();
-    for (let i = 1; i < sRows.length; i++) {
-      if (String(sRows[i][0]) === 'ADMIN_ROOMS' && String(sRows[i][1] || '').trim()) {
-        activeAdminRooms = String(sRows[i][1]).split(',').map(function(s) { return s.trim(); }).filter(Boolean);
-        break;
-      }
-    }
-  }
-
-  // 3. DEFAULT_CONFIG.ADMIN_ROOM_TO_EMAIL からのフォールバック照合
-  if (!matchedRoom) {
-    for (const r in DEFAULT_CONFIG.ADMIN_ROOM_TO_EMAIL) {
-      if (String(DEFAULT_CONFIG.ADMIN_ROOM_TO_EMAIL[r]).trim().toLowerCase() === targetEmail) {
-        if (activeAdminRooms.indexOf(r) !== -1) {
-          matchedRoom = r;
-        }
-        break;
-      }
-    }
-  }
-
-  // 4. 役員専用Googleグループ (ADMIN_GOOGLE_GROUP) のメンバー、または
-  //    住民グループ (RESIDENT_GOOGLE_GROUP) のオーナー/マネージャー権限を確認
-  let isBoardGroupMember = false;
-  let isResidentGroupOwner = false;
-
-  if (DEFAULT_CONFIG.ADMIN_GOOGLE_GROUP && DEFAULT_CONFIG.ADMIN_GOOGLE_GROUP.indexOf('example') === -1 && DEFAULT_CONFIG.ADMIN_GOOGLE_GROUP.indexOf('your-condo') === -1) {
-    try {
-      const adminGroup = GroupsApp.getGroupByEmail(DEFAULT_CONFIG.ADMIN_GOOGLE_GROUP);
-      if (adminGroup && adminGroup.hasUser(targetEmail)) {
-        isBoardGroupMember = true;
-      }
-    } catch (e) {}
-  }
-
-  if (DEFAULT_CONFIG.RESIDENT_GOOGLE_GROUP && DEFAULT_CONFIG.RESIDENT_GOOGLE_GROUP.indexOf('example') === -1) {
-    try {
-      const resGroup = GroupsApp.getGroupByEmail(DEFAULT_CONFIG.RESIDENT_GOOGLE_GROUP);
-      if (resGroup) {
-        const role = resGroup.getRole(targetEmail);
-        if (role === GroupsApp.Role.OWNER || role === GroupsApp.Role.MANAGER) {
-          isResidentGroupOwner = true;
-        }
-      }
-    } catch (e) {}
-  }
-
-  // m_users / ADMIN_ROOM_TO_EMAIL に一致せず、かつ役員グループ／オーナー権限もない場合は拒否
-  if (!matchedRoom && !isBoardGroupMember && !isResidentGroupOwner) {
-    return { isAdmin: false, email: targetEmail, roomNumber: null, reason: 'NOT_ADMIN_OR_BOARD_GROUP' };
-  }
-
-  // 役員グループ／オーナー権限はあるが m_users に個別メール未紐付けの場合でも管理者として許可
-  const pkInfo = getStoredPasskeyByEmail(targetEmail);
-  return {
-    isAdmin: true,
-    email: targetEmail,
-    roomNumber: matchedRoom || '401',
-    isBoardGroupMember: isBoardGroupMember,
-    isResidentGroupOwner: isResidentGroupOwner,
-    hasPasskey: Boolean(pkInfo),
-    credentialId: pkInfo ? pkInfo.credentialId : ''
-  };
-}
-
-/**
- * 登録済みパスキー（WebAuthn credentialId）をメールアドレスから検索
- */
-function getStoredPasskeyByEmail(email) {
-  const ss = getTargetSpreadsheet();
-  const sheet = ss.getSheetByName(SHEET_NAMES.PASSKEYS);
-  if (!sheet || sheet.getLastRow() < 2) return null;
-  const cleanEmail = String(email || '').trim().toLowerCase();
-  const rows = sheet.getDataRange().getValues();
-  for (let i = 1; i < rows.length; i++) {
-    if (String(rows[i][0]).trim().toLowerCase() === cleanEmail && rows[i][2]) {
-      return {
-        email: cleanEmail,
-        roomNumber: String(rows[i][1] || ''),
-        credentialId: String(rows[i][2] || '')
-      };
-    }
-  }
-  return null;
-}
-
-/**
- * WebAuthn パスキー（Credential ID）をスプレッドシートへ登録・更新
- */
-function registerAdminPasskey(email, roomNumber, credentialId) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
-  try {
-    const cleanEmail = String(email || '').trim().toLowerCase();
-    const credStr = String(credentialId || '').trim();
-    if (!cleanEmail || !credStr) return { success: false, error: 'INVALID_PARAMS' };
-
-    const ss = getTargetSpreadsheet();
-    let sheet = ss.getSheetByName(SHEET_NAMES.PASSKEYS);
-    if (!sheet) {
-      sheet = ss.insertSheet(SHEET_NAMES.PASSKEYS);
-      sheet.appendRow(['email', 'room_number', 'credential_id', 'updated_at']);
-    }
-
-    const nowStr = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm:ss');
-    const rows = sheet.getDataRange().getValues();
-    let foundRow = -1;
-    for (let i = 1; i < rows.length; i++) {
-      if (String(rows[i][0]).trim().toLowerCase() === cleanEmail) {
-        foundRow = i + 1;
-        break;
-      }
-    }
-    if (foundRow > 0) {
-      sheet.getRange(foundRow, 2, 1, 3).setValues([[String(roomNumber || ''), credStr, nowStr]]);
-    } else {
-      sheet.appendRow([cleanEmail, String(roomNumber || ''), credStr, nowStr]);
-    }
-    return { success: true };
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-/**
- * WebAuthn パスキーの Credential ID 一致検証
- */
-function verifyAdminPasskeyAssertion(email, credentialId) {
-  const stored = getStoredPasskeyByEmail(email);
-  if (!stored) return { verified: false, reason: 'NO_PASSKEY_REGISTERED' };
-  const verified = (stored.credentialId === String(credentialId || '').trim());
-  return { verified: verified };
-}
-
-/* ============================================================================
- * [v2.1.0 コメントアウト保持]
- * 災害発生時はメール遅延やコード入力の手間が初動の妨げとなるため、
- * ワンタイムパスワード（OTP）メール送信・検証は使用せずコメントとして保持します。
- * 管理者認証はパスキー認証（保存済みデバイス生体認証 ／ 未保存時はGoogleアカウント認証Popup）のみで行います。
- * ============================================================================
-function sendAdminOtpEmail(email) {
-  const cleanEmail = String(email || '').trim().toLowerCase();
-  if (!cleanEmail) return { success: false, error: 'NO_EMAIL' };
-
-  const otp = String(Math.floor(100000 + Math.random() * 900000));
-  const expiresAt = Date.now() + 5 * 60 * 1000;
-  PropertiesService.getScriptProperties().setProperty(
-    'ADMIN_OTP_' + cleanEmail,
-    JSON.stringify({ otp: otp, expiresAt: expiresAt })
-  );
-
-  try {
-    MailApp.sendEmail({
-      to: cleanEmail,
-      subject: '【' + DEFAULT_CONFIG.BUILDING_NAME_JA + ' 安否確認システム】管理者ログイン確認コード',
-      body: '管理者ダッシュボードへのログイン確認コードをお送りします。\n\n' +
-            '確認コード（5分間有効）: ' + otp + '\n\n' +
-            '※このメールに心当たりがない場合は破棄してください。'
-    });
-    return { success: true };
-  } catch (e) {
-    return { success: false, error: e.toString() };
-  }
-}
-
-function verifyAdminOtp(email, otpInput) {
-  const cleanEmail = String(email || '').trim().toLowerCase();
-  const props = PropertiesService.getScriptProperties();
-  const raw = props.getProperty('ADMIN_OTP_' + cleanEmail);
-  if (!raw) return { verified: false, reason: 'OTP_NOT_FOUND' };
-
-  try {
-    const data = JSON.parse(raw);
-    if (Date.now() > Number(data.expiresAt || 0)) {
-      props.deleteProperty('ADMIN_OTP_' + cleanEmail);
-      return { verified: false, reason: 'OTP_EXPIRED' };
-    }
-    if (String(otpInput || '').trim() === String(data.otp)) {
-      props.deleteProperty('ADMIN_OTP_' + cleanEmail);
-      return { verified: true };
-    }
-    return { verified: false, reason: 'OTP_MISMATCH' };
-  } catch (e) {
-    return { verified: false, reason: 'OTP_PARSE_ERROR' };
-  }
-}
-============================================================================ */
-
-/**
- * 安否回答の登録・上書き保存（住民自己申告 および 管理者による代行入力の両対応）
- * Saves or updates a household's safety status (supports both resident self-report and admin proxy override).
- */
-function submitSafetyAnswer(payload) {
-  // [v2.5.1] 再送時の二重登録防止: 同じ送信IDは6時間以内なら処理済みとして返す
-  const submissionId = String((payload && payload.clientSubmissionId) || '');
+  // 再送時の二重登録防止: 同じ送信IDは6時間以内なら処理済みとして返す
+  const submissionId = String(payload.clientSubmissionId || '').slice(0, 120);
   const cache = CacheService.getScriptCache();
-  const cacheKey = submissionId ? ('sub_' + submissionId).slice(0, 240) : '';
+  const cacheKey = submissionId ? ('sub_' + sha256Hex_(roomStr + '|' + submissionId).slice(0, 40)) : '';
   if (cacheKey) {
     const done = cache.get(cacheKey);
     if (done) return { success: true, timestamp: done, duplicate: true };
   }
+
+  const status = String(payload.safetyStatus || '無事在宅');
+  if (ALLOWED_STATUSES.indexOf(status) === -1) return { success: false, error: 'INVALID_STATUS' };
+  const isProxy = isAdmin && (Boolean(payload.isProxy) || roomStr !== session.room);
+  const updatedBy = isProxy
+    ? ('管理者代行 / Admin Proxy (' + session.room + ': ' + session.email + ')')
+    : ('本人回答 / Self Report (' + roomStr + ')');
+  const memberCount = clampInt_(payload.memberCount, 0, 30, 1);
+  const safeCount = clampInt_(payload.safeCount, 0, 30, 0);
+  const isPower = Boolean(payload.isPowerOutage);
+  const isWater = Boolean(payload.isWaterOutage);
+  const memo = safeCell_(payload.memo, 500);
+  const isDoorTag = Boolean(payload.isDoorTag);
+  const isDoorStuck = Boolean(payload.isDoorStuck);
+  const isOtherIssue = Boolean(payload.isOtherIssue);
 
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -684,41 +899,17 @@ function submitSafetyAnswer(payload) {
       const doneInLock = cache.get(cacheKey);
       if (doneInLock) return { success: true, timestamp: doneInLock, duplicate: true };
     }
-    const ss = getTargetSpreadsheet();
+    const ss = getTargetSpreadsheet_();
+    if (!findUserRow_(ss, roomStr)) return { success: false, error: 'UNKNOWN_ROOM' };
     const statusSheet = ss.getSheetByName(SHEET_NAMES.STATUS);
     const logSheet = ss.getSheetByName(SHEET_NAMES.LOGS);
     const nowStr = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm:ss');
 
-    const roomStr = String(payload.roomNumber);
-    const updatedBy = String(payload.updatedBy || ('Room ' + roomStr));
-    const status = String(payload.safetyStatus || '無事在宅');
-    const memberCount = Number(payload.memberCount || 1);
-    const safeCount = Number(payload.safeCount || 0);
-    const isPower = Boolean(payload.isPowerOutage);
-    const isWater = Boolean(payload.isWaterOutage);
-    const memo = String(payload.memo || '');
-    const isProxy = Boolean(payload.isProxy);
-    const isDoorTag = Boolean(payload.isDoorTag);
-    const isDoorStuck = Boolean(payload.isDoorStuck);
-    const isOtherIssue = Boolean(payload.isOtherIssue);
-
     // 1. 履歴シート (t_safety_logs) へ追記
     if (logSheet) {
       logSheet.appendRow([
-        Utilities.getUuid(),
-        nowStr,
-        roomStr,
-        updatedBy,
-        status,
-        memberCount,
-        safeCount,
-        isPower,
-        isWater,
-        memo,
-        isProxy,
-        isDoorTag,
-        isDoorStuck,
-        isOtherIssue
+        Utilities.getUuid(), nowStr, roomStr, updatedBy, status, memberCount, safeCount,
+        isPower, isWater, memo, isProxy, isDoorTag, isDoorStuck, isOtherIssue
       ]);
     }
 
@@ -749,31 +940,64 @@ function submitSafetyAnswer(payload) {
 }
 
 /**
- * 訓練モード切替 / Toggles drill vs. real emergency mode
+ * [v2.6] 管理者: 1部屋の回答を「未回答」に戻す（従来は画面上だけで、サーバーに反映されていなかった）
  */
-function toggleTrainingMode(isTraining) {
-  const trainingFlag = Boolean(isTraining);
-  upsertSetting('TRAINING_MODE', trainingFlag);
+function clearRoomAnswer(token, roomNumber) {
+  const session = requireAdmin_(token);
+  if (!session) return AUTH_REQUIRED;
+  const roomStr = String(roomNumber || '').trim();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const ss = getTargetSpreadsheet_();
+    const statusSheet = ss.getSheetByName(SHEET_NAMES.STATUS);
+    if (statusSheet && statusSheet.getLastRow() > 1) {
+      const rows = statusSheet.getDataRange().getValues();
+      for (let i = rows.length - 1; i >= 1; i--) {
+        if (String(rows[i][0]) === roomStr) statusSheet.deleteRow(i + 1);
+      }
+    }
+    invalidateInitialDataCache_();
+  } finally {
+    lock.releaseLock();
+  }
+  writeAuditLog_({ actionType: 'ADMIN_OVERRIDE_RESET_ROOM', actor: actorLabel_(session), targetRoom: roomStr, detail: 'Reset unit status to Unconfirmed' });
+  return { success: true };
+}
 
-  let trainingMsg = getSettingValue('TRAINING_ANNOUNCEMENT');
-  let emergencyMsg = getSettingValue('EMERGENCY_ANNOUNCEMENT');
-  const legacyMsg = getSettingValue('SYSTEM_ANNOUNCEMENT');
+/**
+ * 訓練モード切替 / Toggles drill vs. real emergency mode（管理者のみ）
+ */
+function toggleTrainingMode(token, isTraining) {
+  const session = requireAdmin_(token);
+  if (!session) return AUTH_REQUIRED;
+  const result = setTrainingMode_(Boolean(isTraining));
+  writeAuditLog_({ actionType: 'ADMIN_TOGGLE_MODE', actor: actorLabel_(session), targetRoom: 'ALL', detail: 'TRAINING_MODE=' + Boolean(isTraining) });
+  return result;
+}
+
+function setTrainingMode_(trainingFlag) {
+  upsertSetting_('TRAINING_MODE', trainingFlag);
+
+  let trainingMsg = getSettingValue_('TRAINING_ANNOUNCEMENT');
+  let emergencyMsg = getSettingValue_('EMERGENCY_ANNOUNCEMENT');
+  const legacyMsg = getSettingValue_('SYSTEM_ANNOUNCEMENT');
 
   if (!trainingMsg) {
     trainingMsg = (legacyMsg && !isEmergencyDefaultAnnouncementText(legacyMsg) && isTrainingAnnouncementText(legacyMsg))
       ? legacyMsg
       : DEFAULT_TRAINING_ANNOUNCEMENT;
-    upsertSetting('TRAINING_ANNOUNCEMENT', trainingMsg);
+    upsertSetting_('TRAINING_ANNOUNCEMENT', safeCell_(trainingMsg, 1000));
   }
   if (!emergencyMsg) {
     emergencyMsg = (legacyMsg && !isTrainingAnnouncementText(legacyMsg) && !isEmergencyDefaultAnnouncementText(legacyMsg))
       ? legacyMsg
       : DEFAULT_EMERGENCY_ANNOUNCEMENT;
-    upsertSetting('EMERGENCY_ANNOUNCEMENT', emergencyMsg);
+    upsertSetting_('EMERGENCY_ANNOUNCEMENT', safeCell_(emergencyMsg, 1000));
   }
 
   const nextMsg = trainingFlag ? trainingMsg : emergencyMsg;
-  upsertSetting('SYSTEM_ANNOUNCEMENT', nextMsg);
+  upsertSetting_('SYSTEM_ANNOUNCEMENT', safeCell_(nextMsg, 1000));
   return {
     success: true,
     announcement: nextMsg,
@@ -783,22 +1007,27 @@ function toggleTrainingMode(isTraining) {
 }
 
 /**
- * 一般世帯への全体状況マップ公開設定切替 / Toggles resident public map visibility
+ * 一般世帯への全体状況マップ公開設定切替（管理者のみ）
  */
-function togglePublicMap(allow) {
-  upsertSetting('ALLOW_RESIDENT_PUBLIC_MAP', Boolean(allow));
+function togglePublicMap(token, allow) {
+  const session = requireAdmin_(token);
+  if (!session) return AUTH_REQUIRED;
+  upsertSetting_('ALLOW_RESIDENT_PUBLIC_MAP', Boolean(allow));
+  writeAuditLog_({ actionType: 'ADMIN_TOGGLE_PUBLIC_MAP', actor: actorLabel_(session), targetRoom: 'ALL', detail: 'ALLOW_RESIDENT_PUBLIC_MAP=' + Boolean(allow) });
   return { success: true };
 }
 
 /**
- * 要配慮世帯フラグの管理者事前設定・更新
- * Updates pre-registered support-needed flag and note for a unit (Admin only).
+ * 要配慮世帯フラグの管理者事前設定・更新（管理者のみ）
  */
-function updateUserSupportFlag(roomNumber, needsSupport, supportNote) {
+function updateUserSupportFlag(token, roomNumber, needsSupport, supportNote) {
+  const session = requireAdmin_(token);
+  if (!session) return AUTH_REQUIRED;
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
+  let result;
   try {
-    const ss = getTargetSpreadsheet();
+    const ss = getTargetSpreadsheet_();
     const usersSheet = ss.getSheetByName(SHEET_NAMES.USERS);
     if (!usersSheet || usersSheet.getLastRow() < 1) {
       return { success: false, error: 'USERS_SHEET_NOT_FOUND' };
@@ -816,42 +1045,57 @@ function updateUserSupportFlag(roomNumber, needsSupport, supportNote) {
     for (let i = 1; i < rows.length; i++) {
       if (String(rows[i][0]).trim() === roomStr) {
         usersSheet.getRange(i + 1, 8).setValue(Boolean(needsSupport));
-        usersSheet.getRange(i + 1, 9).setValue(String(supportNote || ''));
+        usersSheet.getRange(i + 1, 9).setValue(safeCell_(supportNote, 300));
         updated = true;
         break;
       }
     }
     invalidateInitialDataCache_();
-    return { success: updated };
+    result = { success: updated, dbFileName: ss.getName() };
   } finally {
     lock.releaseLock();
   }
+  writeAuditLog_({ actionType: 'ADMIN_UPDATE_SUPPORT_FLAG', actor: actorLabel_(session), targetRoom: String(roomNumber), detail: 'needsSupport=' + Boolean(needsSupport) });
+  return result;
 }
 
 /**
- * 年度・管理者（TERM_TITLE / ADMIN_ROOMS / m_users 1対1紐付け）の一括更新
- * Updates board term title, ADMIN_ROOMS in m_settings, and admin mappings in m_users.
+ * 年度・管理者（TERM_TITLE / ADMIN_ROOMS / m_users 1対1紐付け）の一括更新（管理者のみ）
  */
-function updateTermAndAdminConfig(termTitle, adminRoomToEmailMap) {
+function updateTermAndAdminConfig(token, termTitle, adminRoomToEmailMap) {
+  const session = requireAdmin_(token);
+  if (!session) return AUTH_REQUIRED;
+
+  let cleanMap = null;
+  if (adminRoomToEmailMap && typeof adminRoomToEmailMap === 'object') {
+    cleanMap = {};
+    const ss0 = getTargetSpreadsheet_();
+    for (const r in adminRoomToEmailMap) {
+      const room = String(r).trim();
+      const email = normalizeEmail_(adminRoomToEmailMap[r]);
+      if (!room || !findUserRow_(ss0, room)) return { success: false, error: 'UNKNOWN_ROOM: ' + room };
+      if (!isValidEmail_(email)) return { success: false, error: 'INVALID_EMAIL: ' + room };
+      cleanMap[room] = email;
+    }
+    if (Object.keys(cleanMap).length === 0) cleanMap = null;
+  }
+
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     if (termTitle) {
-      upsertSetting('TERM_TITLE', String(termTitle).trim(), true);
+      upsertSetting_('TERM_TITLE', safeCell_(String(termTitle).trim(), 60), true);
     }
-    if (adminRoomToEmailMap && typeof adminRoomToEmailMap === 'object') {
-      const newAdminRooms = Object.keys(adminRoomToEmailMap).map(function(r) { return String(r).trim(); }).filter(Boolean);
-      upsertSetting('ADMIN_ROOMS', newAdminRooms.join(','), true);
-
-      const ss = getTargetSpreadsheet();
+    if (cleanMap) {
+      upsertSetting_('ADMIN_ROOMS', Object.keys(cleanMap).join(','), true);
+      const ss = getTargetSpreadsheet_();
       const usersSheet = ss.getSheetByName(SHEET_NAMES.USERS);
       if (usersSheet && usersSheet.getLastRow() > 1) {
         const rows = usersSheet.getDataRange().getValues();
         for (let i = 1; i < rows.length; i++) {
           const room = String(rows[i][0]).trim();
-          if (Object.prototype.hasOwnProperty.call(adminRoomToEmailMap, room)) {
-            const newEmail = String(adminRoomToEmailMap[room] || '').trim().toLowerCase();
-            usersSheet.getRange(i + 1, 3).setValue(newEmail);
+          if (Object.prototype.hasOwnProperty.call(cleanMap, room)) {
+            usersSheet.getRange(i + 1, 3).setValue(cleanMap[room]);
             usersSheet.getRange(i + 1, 6).setValue(true);
             usersSheet.getRange(i + 1, 7).setValue(true);
           } else if (Boolean(rows[i][5])) {
@@ -862,25 +1106,26 @@ function updateTermAndAdminConfig(termTitle, adminRoomToEmailMap) {
       }
     }
     invalidateInitialDataCache_();
-    return { success: true };
   } finally {
     lock.releaseLock();
   }
+  clearAdminCheckCache_();
+  writeAuditLog_({ actionType: 'ADMIN_UPDATE_TERM_CONFIG', actor: actorLabel_(session), targetRoom: 'ALL', detail: 'term=' + String(termTitle || '') + ' admins=' + (cleanMap ? Object.keys(cleanMap).join(',') : '(unchanged)') });
+  return { success: true };
 }
 
 /**
- * お知らせメッセージ更新 / Updates HQ announcement banner
+ * お知らせメッセージ更新（管理者のみ）
  */
-function updateAnnouncement(msg) {
-  const nextMsg = String(msg || '');
-  const rawMode = getSettingValue('TRAINING_MODE');
+function updateAnnouncement(token, msg) {
+  const session = requireAdmin_(token);
+  if (!session) return AUTH_REQUIRED;
+  const nextMsg = String(msg || '').slice(0, 1000);
+  const rawMode = getSettingValue_('TRAINING_MODE');
   const isTraining = (rawMode === '' ? true : String(rawMode).toLowerCase() === 'true');
-  if (isTraining) {
-    upsertSetting('TRAINING_ANNOUNCEMENT', nextMsg);
-  } else {
-    upsertSetting('EMERGENCY_ANNOUNCEMENT', nextMsg);
-  }
-  upsertSetting('SYSTEM_ANNOUNCEMENT', nextMsg);
+  upsertSetting_(isTraining ? 'TRAINING_ANNOUNCEMENT' : 'EMERGENCY_ANNOUNCEMENT', safeCell_(nextMsg, 1000));
+  upsertSetting_('SYSTEM_ANNOUNCEMENT', safeCell_(nextMsg, 1000));
+  writeAuditLog_({ actionType: 'ADMIN_UPDATE_ANNOUNCEMENT', actor: actorLabel_(session), targetRoom: 'ALL', detail: nextMsg.slice(0, 200) });
   return {
     success: true,
     announcement: nextMsg,
@@ -889,24 +1134,27 @@ function updateAnnouncement(msg) {
 }
 
 /**
- * 全回答リセット（訓練開始前・終了後用） / Resets all safety responses
+ * 全回答リセット（訓練開始前・終了後用・管理者のみ）
  */
-function resetAllAnswers() {
-  const ss = getTargetSpreadsheet();
+function resetAllAnswers(token) {
+  const session = requireAdmin_(token);
+  if (!session) return AUTH_REQUIRED;
+  const ss = getTargetSpreadsheet_();
   const statusSheet = ss.getSheetByName(SHEET_NAMES.STATUS);
   if (statusSheet && statusSheet.getLastRow() > 1) {
     statusSheet.getRange(2, 1, statusSheet.getLastRow() - 1, statusSheet.getLastColumn()).clearContent();
   }
   invalidateInitialDataCache_();
+  writeAuditLog_({ actionType: 'ADMIN_RESET_ALL', actor: actorLabel_(session), targetRoom: 'ALL', detail: 'All answers reset' });
   return { success: true };
 }
 
-function upsertSetting(key, value, skipLock) {
+function upsertSetting_(key, value, skipLock) {
   const keyStr = String(key).trim();
   const lock = skipLock ? null : LockService.getScriptLock();
   if (lock) lock.waitLock(10000);
   try {
-    const ss = getTargetSpreadsheet();
+    const ss = getTargetSpreadsheet_();
     let sheet = ss.getSheetByName(SHEET_NAMES.SETTINGS);
     if (!sheet) {
       sheet = ss.insertSheet(SHEET_NAMES.SETTINGS);
@@ -935,27 +1183,46 @@ function upsertSetting(key, value, skipLock) {
 }
 
 /**
- * 操作監査ログの記録（Googleドライブ内スプレッドシート ＆ 年度フォルダ内CSVへ自動保存）
- * Records an audit log entry to both the `t_audit_logs` sheet and the Drive CSV file.
+ * 画面からの操作ログ記録（ログイン中のみ）。操作者はサーバー側で決定し、クライアントの申告は使いません。
  */
-function recordAuditLog(entry) {
+function recordAuditLog(token, entry) {
+  const session = getSession_(token);
+  if (!session) return AUTH_REQUIRED;
+  entry = entry || {};
+  const cache = CacheService.getScriptCache();
+  const rlKey = 'auditrl_' + sha256Hex_(actorLabel_(session)).slice(0, 32);
+  const count = Number(cache.get(rlKey) || 0);
+  if (count >= 60) return { success: false, error: 'RATE_LIMITED' };
+  cache.put(rlKey, String(count + 1), 600);
+  return writeAuditLog_({
+    mode: String(entry.mode || '').slice(0, 20),
+    actionType: 'CLIENT_' + String(entry.actionType || 'UNKNOWN').replace(/[^A-Z0-9_]/gi, '').slice(0, 40),
+    actor: actorLabel_(session),
+    targetRoom: String(entry.targetRoom || '-').slice(0, 20),
+    detail: String(entry.detail || '').slice(0, 500)
+  });
+}
+
+/**
+ * 操作監査ログの記録（Googleドライブ内スプレッドシート ＆ 年度フォルダ内CSVへ自動保存）※内部用
+ */
+function writeAuditLog_(entry) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     const nowStr = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm:ss');
-    const activeGoogleUser = String(Session.getActiveUser().getEmail() || '');
     const rowData = [
       Utilities.getUuid(),
       nowStr,
-      String(entry.term || DEFAULT_CONFIG.TERM_TITLE_JA),
-      String(entry.mode || '訓練/Drill'),
-      String(entry.actionType || 'UNKNOWN'),
-      String(entry.actor || activeGoogleUser || 'Unknown'),
-      String(entry.targetRoom || '-'),
-      String(entry.detail || '')
+      safeCell_(entry.term || DEFAULT_CONFIG.TERM_TITLE_JA, 60),
+      safeCell_(entry.mode || '-', 20),
+      safeCell_(entry.actionType || 'UNKNOWN', 60),
+      safeCell_(entry.actor || 'Unknown', 120),
+      safeCell_(entry.targetRoom || '-', 20),
+      safeCell_(entry.detail || '', 500)
     ];
 
-    const ss = getTargetSpreadsheet();
+    const ss = getTargetSpreadsheet_();
     if (ss) {
       let auditSheet = ss.getSheetByName(SHEET_NAMES.AUDIT_LOGS);
       if (!auditSheet) {
@@ -965,22 +1232,23 @@ function recordAuditLog(entry) {
       auditSheet.appendRow(rowData);
     }
 
-    appendAuditLogToDriveCsv(rowData);
+    appendAuditLogToDriveCsv_(rowData);
     return { success: true };
   } catch (e) {
     console.warn('Audit log write warning: ' + e.toString());
-    return { success: false, error: e.toString() };
+    return { success: false, error: 'AUDIT_WRITE_FAILED' };
   } finally {
     lock.releaseLock();
   }
 }
 
 /**
+/**
  * 年度フォルダ内へ監査ログCSVを自動生成・追記
  */
-function appendAuditLogToDriveCsv(rowData) {
+function appendAuditLogToDriveCsv_(rowData) {
   try {
-    const folder = getOrCreateYearFolder();
+    const folder = getOrCreateYearFolder_();
     const csvLine = rowData.map(function(col) {
       return '"' + String(col).replace(/"/g, '""') + '"';
     }).join(',') + '\r\n';
@@ -1003,8 +1271,8 @@ function appendAuditLogToDriveCsv(rowData) {
  * 初回起動時にスプレッドシートの各シートと初期マスタを自動構築
  * Initializes all required sheets and sample unit data on first run.
  */
-function initSpreadsheetIfNeeded() {
-  const ss = getTargetSpreadsheet();
+function initSpreadsheetIfNeeded_() {
+  const ss = getTargetSpreadsheet_();
   if (!ss) return;
 
   if (!ss.getSheetByName(SHEET_NAMES.USERS)) {
@@ -1057,5 +1325,17 @@ function initSpreadsheetIfNeeded() {
   const defaultSheet = ss.getSheetByName('シート1') || ss.getSheetByName('Sheet1');
   if (defaultSheet && ss.getSheets().length > 1) {
     ss.deleteSheet(defaultSheet);
+  }
+}
+
+/**
+ * [v2.6] GASエディタ（所有者）からの実行以外を拒否する。
+ * Webアプリ経由（匿名の利用者）では getActiveUser が空になるため、ここで止まります。
+ */
+function assertEditorRun_() {
+  const active = String(Session.getActiveUser().getEmail() || '').toLowerCase();
+  const effective = String(Session.getEffectiveUser().getEmail() || '').toLowerCase();
+  if (!active || active !== effective) {
+    throw new Error('この関数はGASエディタから所有者アカウントで実行してください。');
   }
 }

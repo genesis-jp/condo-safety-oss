@@ -27,7 +27,7 @@ Google Apps Scriptへ貼り付ける前に、ご自身のマンションの規�
 
 ### 2-1. `src/Code.gs` の `DEFAULT_CONFIG` を編集する
 
-[`src/Code.gs`](../src/Code.gs) 先頭（23〜65行目付近）にある `DEFAULT_CONFIG` を編集します。
+[`src/Code.gs`](../src/Code.gs) 先頭にある `DEFAULT_CONFIG` を編集します。
 
 ```javascript
 const DEFAULT_CONFIG = {
@@ -66,7 +66,9 @@ const DEFAULT_CONFIG = {
 
 ### 2-2. `src/index.html` の `APP_CONFIG` を編集する
 
-[`src/index.html`](../src/index.html) 内の `APP_CONFIG`（1226行目付近）も、`DEFAULT_CONFIG` と同じ建物名称・階数・戸数・管理者リストに合わせて更新します。
+[`src/index.html`](../src/index.html) 内の `APP_CONFIG` も、`DEFAULT_CONFIG` と同じ建物名称・階数・戸数・管理者の部屋番号に合わせて更新します。
+
+> 🔐 **v2.6から**: `index.html` は住民の端末にそのまま送られるため、役員のメールアドレスは書きません。`adminRooms` に部屋番号だけを書きます（メールアドレスは `Code.gs` の `ADMIN_ROOM_TO_EMAIL` か `m_users` シートで管理し、管理者がログインした後にだけサーバーから渡されます）。
 
 ```javascript
 var APP_CONFIG = {
@@ -76,11 +78,7 @@ var APP_CONFIG = {
   termTitleEn: 'FY2026 (Term 12)',
   adminGroupEmail: 'your-condo-board@googlegroups.com',
   floorConfig: { 7: 8, 6: 11, 5: 15, 4: 16, 3: 17, 2: 16, 1: 14 },
-  adminRoomToEmail: {
-    '103': 'board103@example.com',
-    '202': 'board202@example.com',
-    '401': 'board401@example.com'
-  }
+  adminRooms: ['103', '202', '401']
 };
 ```
 
@@ -129,7 +127,7 @@ var APP_CONFIG = {
 | **`t_safety_logs`** | 住民および管理者による安否報告の全履歴ログ（追記型） |
 | **`t_audit_logs`** | 管理者ログイン、モード切替、全件リセット等のセキュリティ監査ログ |
 | **`m_settings`** | システム設定値（`TERM_TITLE`, `ADMIN_ROOMS`, `TRAINING_MODE`, `ALLOW_RESIDENT_PUBLIC_MAP` [初期値 `false`], `SYSTEM_ANNOUNCEMENT`） |
-| **`m_passkeys`** | 管理者ごとの WebAuthn パスキー Credential ID 登録テーブル（v2.0〜） |
+| **`m_passkeys`** | v2.5以前のパスキー登録テーブル（v2.6では使用しません。削除可） |
 
 > 🔒 **Googleドライブの共有設定に関する重要なセキュリティ仕様**
 > Googleドライブ上の `安否確認システム` フォルダやスプレッドシートを、**住民向けに「リンクを知っている全員に共有」する必要はありません（非公開のままで動作します）**。
@@ -168,4 +166,5 @@ var APP_CONFIG = {
 ---
 
 ## 🔗 次のステップ
-- 理事会メンバーのGoogleグループ作成とパスキー1対1認証の設定は **[02. Googleグループ・管理者認証ガイド](./02_google_groups.md)** へ進んでください。
+- 理事会メンバーのGoogleグループ作成と管理者（部屋番号⇔Googleアカウント）の登録は **[02. Googleグループ・管理者認証ガイド](./02_google_groups.md)** へ進んでください。
+- 管理者ログイン（Googleアカウント／パスキー）の設定は **[05. 管理者ログイン設定ガイド](./05_admin_login_setup.md)** へ進んでください（v2.6〜、必須）。

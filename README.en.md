@@ -3,7 +3,7 @@ created: 2026-11-07
 tags: [ai-generated, gemini-generated]
 ---
 
-# 🏢 Condominium & Apartment Emergency Safety Check System (Open Source Edition v2.5.1)
+# 🏢 Condominium & Apartment Emergency Safety Check System (Open Source Edition v2.6)
 
 **[🇯🇵 日本語版 README はこちら](./README.md)** ｜ **[📝 Changelog](./CHANGELOG.md)**
 
@@ -32,10 +32,11 @@ Try the system right now in your browser! You can switch between **English** and
 
 1. **100% Free & Serverless ($0/month)**
    - Runs entirely on a single shared Google Account (`@gmail.com`) belonging to your Condo Board or HOA using Google Apps Script, Google Sheets, and Google Drive.
-2. **Strong Defense Against Data Leakage (Private Drive DB, Default-Private Map & WebAuthn Passkey Auth)**
+2. **Strong Defense Against Data Leakage (Private Drive DB, Server-Side Authorization & Google Account (Passkey) Admin Login)**
    - **Zero Public Folder Sharing**: Automatically creates an annual folder hierarchy (`My Drive > 安否確認システム > 2026年版`) inside the Board's Google Drive. **You do NOT need to share the Google Drive folder or Spreadsheet publicly with residents**, eliminating direct database exposure.
    - **Default-Private Public Map & Print/PDF Privacy Masking for Support Registry (v2.2)**: The resident-facing building map is **hidden by default** (`ALLOW_RESIDENT_PUBLIC_MAP: false`), and pre-registered **Support-Needed Units (`🤝`)** are strictly visible to Board Admins only. When printing or saving the **1-page A4 report / PDF**, unit numbers on the floor map are displayed normally while the `🤝` badge is hidden on the map, and unit numbers in the bottom Pre-Registered Support table are automatically masked (`#***` / `***号室`) to protect resident privacy on printed sheets.
-   - **Instant Device Passkey & Google Account Popup Auth (v2.1–v2.2)**: Authenticates immediately via Face ID / Touch ID if a passkey is saved on the device, or opens the Google Account authentication popup when not yet saved (email OTP fallback is commented out to avoid delays during disasters).
+   - **Server-Side Authorization (v2.6)**: Every server function verifies a signed session. Resident PINs are checked on the server (15-minute lock after 10 failures), and nothing personal (PINs, names, emails, support notes, memos) is sent to a page before login. Residents only receive their own unit's answer.
+   - **Admin Login with Google Account / Passkey (v2.6)**: A small separate GAS project ([`admin-login/`](./admin-login/)) passes the Google-verified email to the main app, which matches it against admins in `m_users`. With a passkey on the Google account, admins sign in with Face ID / fingerprint. Setup: [docs/05](./docs/05_admin_login_setup.md).
 3. **Inclusive Hybrid Operation (Coexisting with Magnetic Door Tags, Registration/Safe-at-Home Rates & 2-Table A4 Report)**
    - Residents report **Safe at Home / Evacuated / Rescue Request**, plus an independent **Door Safety Tag Posted (`🚪`)** checkbox designed to **coexist with existing magnetic door-tag / safety placard methods** so safety can be confirmed reliably through both digital reporting and physical door checks, alongside **Entrance Door Jammed (`🔒`) / Other Damage (`⚠️`)** checkboxes.
    - Displays **Email Registration Rate (`%`)**, **Household Response Rate (`%`)**, and **Headcount-Based Safe-at-Home Rate (`%`)** on both the Admin Dashboard and the **1-page A4 report**, which features separate tables for **Emergency Rescue/Damage** and **Pre-Registered Support Units (Unit# Masked)**.
@@ -49,10 +50,11 @@ Try the system right now in your browser! You can switch between **English** and
 Detailed operational guides are available in the [`docs/`](./docs/) directory:
 
 - **[📘 01. Setup Guide (`docs/01_setup_guide.md`)](./docs/01_setup_guide.md)** — Apps Script creation, automatic Spreadsheet setup, Web App deployment, and initial settings.
-- **[🔐 02. Google Groups & Passkey Admin Guide (`docs/02_google_groups.md`)](./docs/02_google_groups.md)** — Creating the board Google Group, member management, and 1-to-1 Passkey admin binding.
+- **[🔐 02. Google Groups & Admin Guide (`docs/02_google_groups.md`)](./docs/02_google_groups.md)** — Creating the board Google Group, member management, and 1-to-1 binding of board units to Google accounts.
 - **[🔄 03. Annual Handover Manual (`docs/03_annual_handover.md`)](./docs/03_annual_handover.md)** — Fiscal year URL rotation, data archiving, and board member transition checklist.
 - **[🚨 04. Safety Drill & Emergency Operation Guide (`docs/04_drill_operation.md`)](./docs/04_drill_operation.md)** — Drill day workflow, admin proxy reporting (`[代]`), and 1-page A4 report printing/PDF export.
-- **[📝 Changelog (`CHANGELOG.md`)](./CHANGELOG.md)** — Version history from v1.0.0 to v2.5.1.
+- **[🔑 05. Admin Login Setup (`docs/05_admin_login_setup.md`)](./docs/05_admin_login_setup.md)** — v2.6 admin login via Google account (passkey) and troubleshooting (Japanese).
+- **[📝 Changelog (`CHANGELOG.md`)](./CHANGELOG.md)** — Version history from v1.0.0 to v2.6.
 
 ---
 
@@ -83,6 +85,10 @@ Detailed operational guides are available in the [`docs/`](./docs/) directory:
    - **Execute as**: **`Me`** *(Allows the script to read/write the HOA's private Google Drive folder without sharing the folder with residents)*
    - **Who has access**: **`Anyone`** *(Allows residents to open the app immediately on their smartphones during an emergency)*
 5. Share the generated `https://script.google.com/macros/s/.../exec` URL (and a QR code) with residents on your building bulletin board and drill flyers.
+
+### Step 4: Set Up Admin Login (Google Account / Passkey, v2.6+)
+
+Create the small admin-login GAS project from [`admin-login/`](./admin-login/) and link it to the main app. See **[05. Admin Login Setup](./docs/05_admin_login_setup.md)** (about 10 minutes).
 
 ---
 

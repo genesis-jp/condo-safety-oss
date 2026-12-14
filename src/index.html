@@ -1357,21 +1357,11 @@
       // 例: 7階建て・全97戸 (7F:8戸, 6F:11戸, 5F:15戸, 4F:16戸, 3F:17戸, 2F:16戸, 1F:14戸)
       floorConfig: { 7: 8, 6: 11, 5: 15, 4: 16, 3: 17, 2: 16, 1: 14 },
 
-      // 理事・管理者（役員）の「部屋番号 : Googleメールアドレス」1対1紐付けマスタ
-      // 各Googleアカウントは自身の部屋番号としてのみログイン可能（他室へのなりすまし不可）
-      adminRoomToEmail: {
-        '103': 'board103@example.com',
-        '202': 'board202@example.com',
-        '301': 'board301@example.com',
-        '317': 'board317@example.com',
-        '401': 'board401@example.com',
-        '413': 'board413@example.com',
-        '501': 'board501@example.com',
-        '513': 'board513@example.com',
-        '514': 'board514@example.com',
-        '610': 'board610@example.com',
-        '611': 'board611@example.com'
-      }
+      // 理事・管理者（役員）の部屋番号
+      // [v2.6] メールアドレスは画面に書きません（公開ページから誰でも読めてしまうため）。
+      //        部屋番号とメールの紐付けは Code.gs の DEFAULT_CONFIG.ADMIN_ROOM_TO_EMAIL（サーバー側）だけに設定します。
+      //        デモ環境では board{部屋番号}@example.com を自動で使います。
+      adminRooms: ['103', '202', '301', '317', '401', '413', '501', '513', '514', '610', '611']
     };
 
     // ==================== 多言語辞書 (Bilingual Dictionary: JA / EN) ====================
@@ -1408,8 +1398,8 @@
         lblPinHint: '※一般世帯ログインでは自室の安否報告のみ可能です（管理画面の操作はできません）。',
         btnResidentSubmitLogin: '安否報告画面へログイン',
         adminAuthBoxTitle: '🛡️ 理事会・防災対策本部 認証',
-        adminAuthBoxDesc: '管理者ダッシュボードへのアクセスは、<strong>事前登録された理事・役員のGoogleアカウント（パスキー / 生体認証）<\/strong>に限定されています。部屋番号・PINのみでは入れません。',
-        btnStartPasskeyText: 'Google パスキーで管理者認証する',
+        adminAuthBoxDesc: '管理者ダッシュボードへのアクセスは、<strong>事前登録された理事・役員のGoogleアカウント<\/strong>に限定されています。Googleアカウントにパスキーを設定していれば、端末の顔認証・指紋認証でログインできます。',
+        btnStartPasskeyText: 'Googleアカウント（パスキー）でログイン',
         adminAuthAuditNote: '※認証試行および管理操作の履歴はすべてGoogleドライブ内の監査ログに自動記録されます。',
         residentBannerHeader: '管理組合・対策本部からのお知らせ',
         lblResStep1: '1. 世帯の安否状況',
@@ -1510,17 +1500,17 @@
         btnSaveOverride: '💾 この部屋の安否を上書き保存',
         closeBtn: '閉じる',
         lblReadOnlyPrivacy: '※プライバシー保護のため、一般閲覧モードでは各世帯の詳細メモや個人情報は非表示となっています。',
-        pkModalTitle: 'Google アカウント ＆ パスキー本人認証',
-        pkModalDesc: '部屋番号の選択はできません。<strong>認証されたGoogleメールアドレスから、登録済みの部屋番号（1対1紐付け）をシステムが自動特定<\/strong>します。',
-        lblPkEmailInput: 'あなたのGoogleメールアドレス (理事会グループ登録アドレス)',
+        pkModalTitle: '管理者ログイン（デモ）',
+        pkModalDesc: 'デモ環境では、登録済みのメールアドレスを入力すると管理者画面を体験できます。本番はGoogleアカウントでログインします。',
+        lblPkEmailInput: 'メールアドレス（デモ用）',
         phPkEmailInput: 'Googleメールアドレスを入力してください',
         lblDemoEmailHint: 'デモ用テストアドレス: <code>board401@example.com<\/code> (401号室) または <code>board103@example.com<\/code> (103号室)',
         btnFillDemoAdminEmail: '401号室を自動入力',
-        pkRuleHeading: 'なりすまし防止・1対1アカウント拘束仕様',
-        pkRule1: 'Google OAuth / 端末パスキー（Touch ID・Face ID・Windows Hello）で本人確認を行います。',
-        pkRule2: 'ログインしたGoogleアカウントに紐づくご自身の部屋番号に自動固定され、他室の役員としてログインすることはできません。',
+        pkRuleHeading: 'なりすまし防止の仕組み',
+        pkRule1: 'Googleがログインを確認したメールアドレスだけを使います（入力したアドレスは使いません）。',
+        pkRule2: 'ご自身の部屋番号に自動で固定され、他室の役員としてログインすることはできません。',
         pkRule3: 'ログイン試行およびすべての操作履歴はGoogleドライブ内の操作監査ログに記録されます。',
-        btnConfirmPasskeyText: '👆 パスキー（生体認証）で本人確認して入室',
+        btnConfirmPasskeyText: 'デモとして入室',
         cancelBtn: 'キャンセル',
         termModalHeading: '📅 年度別管理・理事メール紐付け設定 & URL更新ガイド',
         lblTermTitleInput: '現在の運用期・年度',
@@ -1589,8 +1579,8 @@
         lblPinHint: '* Resident login only allows reporting for your own unit (Admin controls are restricted).',
         btnResidentSubmitLogin: 'Log In to Safety Report',
         adminAuthBoxTitle: '🛡️ HOA Board & Emergency Team Verification',
-        adminAuthBoxDesc: 'Access to the Admin Dashboard is strictly restricted to <strong>pre-registered HOA Board Members via Google Account / Passkey (Biometric Auth)<\/strong>. Unit + PIN cannot access admin controls.',
-        btnStartPasskeyText: 'Verify with Google Passkey',
+        adminAuthBoxDesc: 'Admin access is limited to <strong>pre-registered board members signing in with their Google account<\/strong>. If your Google account has a passkey, you can sign in with your device face or fingerprint.',
+        btnStartPasskeyText: 'Sign in with Google (Passkey)',
         adminAuthAuditNote: '* All authentication attempts and administrative actions are automatically logged to Google Drive.',
         residentBannerHeader: 'Announcement from HOA Emergency HQ',
         lblResStep1: '1. Household Safety Status',
@@ -1692,17 +1682,17 @@
         btnSaveOverride: '💾 Save / Override Unit Status',
         closeBtn: 'Close',
         lblReadOnlyPrivacy: '* For privacy protection, personal notes and contact details are hidden in Resident Public View.',
-        pkModalTitle: 'Google Account & Passkey Admin Verification',
-        pkModalDesc: 'Unit selection is disabled. <strong>The system automatically binds you to your registered unit (1-to-1) based on your verified Google email<\/strong>.',
-        lblPkEmailInput: 'Your Google Email Address (Registered with HOA Board Group)',
+        pkModalTitle: 'Admin Login (Demo)',
+        pkModalDesc: 'In the demo, enter a registered email to try the admin dashboard. In production you sign in with Google.',
+        lblPkEmailInput: 'Email (demo)',
         phPkEmailInput: 'Enter your registered Google email address',
         lblDemoEmailHint: 'Demo test emails: <code>board401@example.com<\/code> (Unit 401) or <code>board103@example.com<\/code> (Unit 103)',
         btnFillDemoAdminEmail: 'Auto-fill Unit 401',
-        pkRuleHeading: 'Anti-Spoofing 1-to-1 Account Binding Policy',
-        pkRule1: 'Verifies identity via Google OAuth / Device Passkey (Touch ID, Face ID, Windows Hello).',
-        pkRule2: 'Automatically locks your session to your own unit number; impersonating another board member is impossible.',
+        pkRuleHeading: 'How impersonation is prevented',
+        pkRule1: 'Only the email verified by Google sign-in is used, never a typed address.',
+        pkRule2: 'Your session is bound to your own unit; you cannot log in as another board member.',
         pkRule3: 'All login attempts and proxy edits are logged to the Google Drive audit trail.',
-        btnConfirmPasskeyText: '👆 Verify with Passkey & Enter Dashboard',
+        btnConfirmPasskeyText: 'Enter (demo)',
         cancelBtn: 'Cancel',
         termModalHeading: '📅 Annual Term, 1-to-1 Admin Mapping & URL Rotation Guide',
         lblTermTitleInput: 'Current Board Term / Fiscal Year',
@@ -1743,8 +1733,12 @@
       }
     };
 
-    var ADMIN_ROOM_TO_EMAIL = Object.assign({}, APP_CONFIG.adminRoomToEmail);
-    var ADMIN_ROOMS = Object.keys(ADMIN_ROOM_TO_EMAIL);
+    var ADMIN_ROOMS = APP_CONFIG.adminRooms.slice();
+    // 本番（GAS）では管理者ログイン後にサーバーから取得。デモ環境のみ example.com の仮アドレスを使う
+    var ADMIN_ROOM_TO_EMAIL = {};
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      ADMIN_ROOMS.forEach(function(r) { ADMIN_ROOM_TO_EMAIL[r] = 'board' + r + '@example.com'; });
+    }
 
     // URLパラメータ (?lang=en または ?lang=ja) から初期言語を判定
     function detectInitialLang() {
@@ -1764,7 +1758,8 @@
     }
 
     function translateStatusLabel(rawStatus) {
-      if (state.lang !== 'en') return rawStatus;
+      // 正規の状態名には記号が無いため、エスケープしても表示は変わらない（不正な値の埋め込み対策）
+      if (state.lang !== 'en') return escapeHtml(rawStatus);
       if (rawStatus === '無事在宅' || rawStatus === '無事') return 'Safe at Home';
       if (rawStatus === '玄関ドア安否掲出中') return 'Door Tag';
       if (rawStatus === '救助要請' || rawStatus === '要支援') return 'Rescue Req';
@@ -2070,8 +2065,73 @@
         msg.indexOf('rate') !== -1;
     }
 
+    /* ============================================================================
+     * [v3.2] セッション管理（トークンはサーバーで署名・検証。画面側の判定は表示用のみ）
+     * ============================================================================ */
+    var SESSION_STORAGE_KEY = 'condo_session_v26';
+
+    function getSession() {
+      try {
+        var raw = localStorage.getItem(SESSION_STORAGE_KEY);
+        if (!raw) return null;
+        var s = JSON.parse(raw);
+        if (!s || !s.token || Number(s.expiresAt || 0) < Date.now()) return null;
+        return s;
+      } catch (e) { return null; }
+    }
+    function getAuthToken() {
+      var s = getSession();
+      return s ? s.token : '';
+    }
+    function saveSession(res) {
+      try {
+        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
+          token: res.token, role: res.role, roomNumber: String(res.roomNumber || ''),
+          email: res.email || '', expiresAt: res.expiresAt
+        }));
+      } catch (e) {}
+    }
+    function clearSession() {
+      try {
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+        localStorage.removeItem('condo_oss_answers');
+        localStorage.removeItem('condo_oss_support');
+      } catch (e) {}
+    }
+    function resetToLoggedOut() {
+      clearSession();
+      state.currentUser = null;
+      state.authenticatedAdminEmail = null;
+      state.isAdminAuthenticated = false;
+      state.isAdminView = false;
+      ADMIN_ROOM_TO_EMAIL = {};
+      state.users.forEach(function(u) { u.needsSupport = false; u.supportNote = ''; u.primaryEmail = ''; u.ownerName = ''; });
+      state.safetyAnswers = {};
+    }
+    var authExpiredNoticeShown = false;
+    function handleAuthExpired() {
+      if (!state.currentUser) return;
+      resetToLoggedOut();
+      render();
+      if (!authExpiredNoticeShown) {
+        authExpiredNoticeShown = true;
+        alert(state.lang === 'en'
+          ? 'Your login has expired. Please log in again.'
+          : 'ログインの有効期限が切れました。もう一度ログインしてください。');
+        setTimeout(function() { authExpiredNoticeShown = false; }, 5000);
+      }
+      fetchInitialData();
+    }
+    function escapeHtml(v) {
+      return String(v === undefined || v === null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
     function gasCall(fnName, args, opts) {
       opts = opts || {};
+      // すべてのサーバー関数は第1引数にセッショントークンを受け取る
+      args = [getAuthToken()].concat(args || []);
       var retries = (typeof opts.retries === 'number') ? opts.retries : GAS_CALL_MAX_RETRY;
       var timeoutMs = opts.timeoutMs || GAS_CALL_TIMEOUT_MS;
       var attempt = 0;
@@ -2081,6 +2141,11 @@
         if (finished) return;
         finished = true;
         hideConnectionBanner();
+        if (res && res.error === 'AUTH_REQUIRED') {
+          handleAuthExpired();
+          if (opts.onFailure) opts.onFailure(new Error('AUTH_REQUIRED'));
+          return;
+        }
         if (opts.onSuccess) opts.onSuccess(res);
       }
       function finishFailure(err) {
@@ -2268,6 +2333,11 @@
         silent: !!callbacks.silent,
         onSuccess: function(res) {
           if (res && res.success === false) {
+            if (res.error === 'FORBIDDEN' || res.error === 'UNKNOWN_ROOM' || res.error === 'INVALID_STATUS') {
+              var rejected = getPendingAnswers();
+              delete rejected[payload.roomNumber];
+              setPendingAnswers(rejected);
+            }
             updatePendingBanner();
             if (callbacks.onFailure) callbacks.onFailure(new Error(res.error || 'SAVE_FAILED'));
             return;
@@ -2326,11 +2396,6 @@
           if (cfg.announcement) state.announcement = cfg.announcement;
           if (cfg.trainingAnnouncement) state.trainingAnnouncement = cfg.trainingAnnouncement;
           if (cfg.emergencyAnnouncement) state.emergencyAnnouncement = cfg.emergencyAnnouncement;
-          if (cfg.adminRoomToEmail && typeof cfg.adminRoomToEmail === 'object') {
-            ADMIN_ROOM_TO_EMAIL = cfg.adminRoomToEmail;
-            ADMIN_ROOMS = Object.keys(ADMIN_ROOM_TO_EMAIL);
-            state.users = generateDefaultUsers();
-          }
         }
         var savedSupport = localStorage.getItem('condo_oss_support');
         if (savedSupport) {
@@ -2350,7 +2415,7 @@
         localStorage.setItem('condo_oss_answers', JSON.stringify(state.safetyAnswers));
         var supMap = {};
         state.users.forEach(function(u) {
-          if (u.needsSupport || u.supportNote) {
+          if (state.isAdminAuthenticated && (u.needsSupport || u.supportNote)) {
             supMap[u.roomNumber] = { needsSupport: !!u.needsSupport, supportNote: u.supportNote || '' };
           }
         });
@@ -2361,8 +2426,7 @@
           allowResidentPublicMap: state.allowResidentPublicMap,
           announcement: state.announcement,
           trainingAnnouncement: state.trainingAnnouncement,
-          emergencyAnnouncement: state.emergencyAnnouncement,
-          adminRoomToEmail: ADMIN_ROOM_TO_EMAIL
+          emergencyAnnouncement: state.emergencyAnnouncement
         }));
       } catch (e) {}
     }
@@ -2384,7 +2448,7 @@
       } catch (e) {}
 
       if (!isStandaloneDemoEnv()) {
-        gasCall('recordAuditLog', [entry], { silent: true, retries: 1 });
+        if (getAuthToken()) gasCall('recordAuditLog', [entry], { silent: true, retries: 1 });
       }
     }
 
@@ -2580,7 +2644,7 @@
       var errBox = document.getElementById('passkeyErrorBox');
       errBox.classList.add('hidden');
 
-      if (!emailVal) {
+      if (!emailVal || !isStandaloneDemoEnv()) {
         previewEl.classList.add('hidden');
         return;
       }
@@ -2614,9 +2678,24 @@
         }
       }
 
+      if (!isStandaloneDemoEnv()) {
+        var savedSession = getSession();
+        if (savedSession) {
+          var su = state.users.find(function(u) { return String(u.roomNumber) === String(savedSession.roomNumber); });
+          state.currentUser = su || { roomNumber: savedSession.roomNumber, memberCount: 2 };
+          state.isAdminAuthenticated = (savedSession.role === 'admin');
+          state.authenticatedAdminEmail = savedSession.role === 'admin' ? savedSession.email : null;
+          state.isAdminView = state.isAdminAuthenticated;
+        } else {
+          clearSession();
+          state.safetyAnswers = {};
+        }
+      }
+
       applyTranslationsToStaticDom();
       render();
       fetchInitialData();
+      consumeAdminTicketFromUrl();
 
       document.getElementById('btnLangToggle').onclick = function() {
         toggleLanguage();
@@ -2675,10 +2754,7 @@
       };
 
       document.getElementById('btnStartPasskeyAuth').onclick = function() {
-        startPasskeyOrPopupAuth(false);
-      };
-      document.getElementById('btnSwitchGoogleAccountPopup').onclick = function() {
-        startPasskeyOrPopupAuth(true);
+        startPasskeyOrPopupAuth();
       };
       document.getElementById('inputAdminEmail').oninput = function() {
         updateResolvedRoomPreview();
@@ -2709,11 +2785,9 @@
         render();
       };
       document.getElementById('btnLogout').onclick = function() {
-        state.currentUser = null;
-        state.authenticatedAdminEmail = null;
-        state.isAdminAuthenticated = false;
-        state.isAdminView = false;
+        resetToLoggedOut();
         render();
+        fetchInitialData();
       };
 
       document.getElementById('closeModalBtn').onclick = function() {
@@ -2790,7 +2864,14 @@
         saveState();
         render();
         if (!isStandaloneDemoEnv()) {
-          gasCall('updateTermAndAdminConfig', [state.termTitle, ADMIN_ROOM_TO_EMAIL]);
+          gasCall('updateTermAndAdminConfig', [state.termTitle, ADMIN_ROOM_TO_EMAIL], {
+            onSuccess: function(res) {
+              if (res && res.success === false) {
+                alert((state.lang === 'en' ? 'Save failed: ' : '保存に失敗しました: ') + (res.error || ''));
+                fetchInitialData();
+              }
+            }
+          });
         }
         document.getElementById('termModal').classList.add('hidden');
         alert(state.lang === 'en'
@@ -2931,6 +3012,20 @@
         if (res && res.success) {
           if (res.users && res.users.length > 0) state.users = res.users;
           if (res.safetyAnswers) state.safetyAnswers = res.safetyAnswers;
+          if (typeof res.adminLoginUrl === 'string') adminLoginUrl = res.adminLoginUrl;
+          if (res.adminRoomToEmail) {
+            ADMIN_ROOM_TO_EMAIL = res.adminRoomToEmail;
+          }
+          if (state.currentUser) {
+            // 画面上のログイン状態とサーバーのセッションがずれていたらログアウト扱い
+            var expectedRole = state.isAdminAuthenticated ? 'admin' : 'resident';
+            if (!res.sessionValid || res.role !== expectedRole) {
+              resetToLoggedOut();
+            } else {
+              var cu = state.users.find(function(u) { return String(u.roomNumber) === String(state.currentUser.roomNumber); });
+              if (cu) state.currentUser = cu;
+            }
+          }
           if (res.termTitle) state.termTitle = res.termTitle;
           if (typeof res.isTrainingMode !== 'undefined') state.isTrainingMode = res.isTrainingMode;
           if (typeof res.allowResidentPublicMap === 'boolean') state.allowResidentPublicMap = res.allowResidentPublicMap;
@@ -2954,6 +3049,30 @@
     }
 
     function loginAsResident(roomNumber, pinCode) {
+      if (!isStandaloneDemoEnv()) {
+        gasCall('loginResident', [String(roomNumber).trim(), String(pinCode).trim()], {
+          onSuccess: function(res) {
+            if (res && res.success && res.token) {
+              saveSession(res);
+              var u = state.users.find(function(x) { return normalizeRoomKey(x.roomNumber) === normalizeRoomKey(res.roomNumber); });
+              state.currentUser = u || { roomNumber: res.roomNumber, memberCount: 2 };
+              state.isAdminAuthenticated = false;
+              state.isAdminView = false;
+              render();
+              fetchInitialData();
+            } else if (res && res.error === 'LOCKED') {
+              alert(state.lang === 'en'
+                ? 'Too many failed attempts. Please wait 15 minutes and try again.'
+                : '入力の誤りが続いたため、15分間ログインを停止しています。時間をおいてお試しください。');
+            } else {
+              alert(state.lang === 'en'
+                ? 'Invalid Unit Number or PIN code.'
+                : '部屋番号またはPINコードが正しくありません。');
+            }
+          }
+        });
+        return;
+      }
       var cleanRoom = String(roomNumber).trim();
       var normRoom = normalizeRoomKey(cleanRoom);
       var cleanPin = String(pinCode).trim();
@@ -2976,49 +3095,28 @@
       }
     }
 
-    var DEVICE_PASSKEY_STORAGE_KEY = 'condo_admin_device_passkey_v21';
+    /* ============================================================================
+     * [v2.6] 管理者ログイン（Googleアカウント／端末パスキー）
+     * - 「管理者としてログイン」→ Googleのログイン画面（パスキー設定済みなら顔・指紋で認証）
+     *   → 「安否確認システムに戻ってログイン」でこの画面に戻り、サーバーがチケットを検証して入室
+     * - GASの画面（iframe）内ではブラウザの制限で WebAuthn が使えないため、Googleのログインを経由します
+     * - 管理者かどうかの判定はすべてサーバー側。画面側のメール一覧照合は廃止
+     * ============================================================================ */
+    var ADMIN_LOGIN_NONCE_KEY = 'condo_admin_login_nonce_v26';
+    var adminLoginUrl = '';
 
-    function getSavedDevicePasskey() {
-      try {
-        var raw = localStorage.getItem(DEVICE_PASSKEY_STORAGE_KEY);
-        if (!raw) return null;
-        var parsed = JSON.parse(raw);
-        if (parsed && parsed.email && parsed.roomNumber) return parsed;
-      } catch (e) {}
-      return null;
-    }
-
-    function saveDevicePasskey(email, roomNumber, credentialId) {
-      try {
-        localStorage.setItem(DEVICE_PASSKEY_STORAGE_KEY, JSON.stringify({
-          email: String(email || '').trim().toLowerCase(),
-          roomNumber: String(roomNumber || '').trim(),
-          credentialId: String(credentialId || ''),
-          savedAt: new Date().toISOString()
-        }));
-      } catch (e) {}
-      renderSavedPasskeyDeviceHint();
+    function showAdminAuthError(msg) {
+      var errBox = document.getElementById('passkeyErrorBox');
+      errBox.innerText = msg;
+      errBox.classList.remove('hidden');
     }
 
     function renderSavedPasskeyDeviceHint() {
       var box = document.getElementById('savedPasskeyDeviceBox');
-      var lbl = document.getElementById('savedPasskeyDeviceLabel');
-      var btnSw = document.getElementById('btnSwitchGoogleAccountPopup');
-      if (!box || !lbl) return;
-      var saved = getSavedDevicePasskey();
-      if (saved && saved.email) {
-        box.classList.remove('hidden');
-        lbl.innerText = state.lang === 'en'
-          ? ('📱 Saved Passkey: Unit ' + saved.roomNumber + ' (' + saved.email + ')')
-          : ('📱 端末パスキー保存済: ' + saved.roomNumber + '号室 (' + saved.email + ')');
-        if (btnSw) {
-          btnSw.innerText = state.lang === 'en' ? 'Switch Google Account (Popup)' : '別のGoogleアカウントで認証(Popup)';
-        }
-      } else {
-        box.classList.add('hidden');
-      }
+      if (box) box.classList.add('hidden');
     }
 
+    // デモ環境（サーバーなし）専用: メールアドレス入力モーダル
     function openGoogleAccountAuthPopup(prefillEmail) {
       var errBox = document.getElementById('passkeyErrorBox');
       if (errBox) errBox.classList.add('hidden');
@@ -3028,241 +3126,70 @@
       document.getElementById('inputAdminEmail').focus();
     }
 
-    /**
-     * [v2.1.0] デバイスにパスキーが保存されていれば即座に顔認証・生体認証でログインし、
-     * 保存されていなければ Googleアカウント認証の画面を Popup する
-     */
-    function startPasskeyOrPopupAuth(forcePopup) {
-      var saved = getSavedDevicePasskey();
-      if (forcePopup || !saved || !saved.email) {
-        openGoogleAccountAuthPopup(saved ? saved.email : '');
+    function newLoginNonce() {
+      var a = new Uint8Array(24);
+      window.crypto.getRandomValues(a);
+      return Array.prototype.map.call(a, function(b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    }
+
+    function startPasskeyOrPopupAuth() {
+      if (isStandaloneDemoEnv()) {
+        openGoogleAccountAuthPopup('');
         return;
       }
-
-      // デバイスにパスキーが保存されている場合：Popupを出さずに即座に生体認証（顔認証・Touch ID等）を実行
-      var realCredId = (saved.credentialId && saved.credentialId.indexOf('google-passkey-') !== 0) ? saved.credentialId : '';
-      performWebAuthnPasskey(saved.email, realCredId).then(function(pkRes) {
-        if (!pkRes.ok && !pkRes.isIframeBlocked) {
-          // ユーザーが生体認証をキャンセルした場合はGoogleアカウント認証Popupを表示
-          openGoogleAccountAuthPopup(saved.email);
-          return;
-        }
-
-        if (!isStandaloneDemoEnv()) {
-          google.script.run.withFailureHandler(function() {
-            openGoogleAccountAuthPopup(saved.email);
-          }).withSuccessHandler(function(res) {
-            if (res && res.isAdmin && res.roomNumber) {
-              if (pkRes.ok && pkRes.credentialId) {
-                saveDevicePasskey(res.email, res.roomNumber, pkRes.credentialId);
-                if (pkRes.mode === 'create') {
-                  gasCall('registerAdminPasskey', [res.email, res.roomNumber, pkRes.credentialId], { silent: true });
-                }
-              }
-              finalizeAdminLogin(res.roomNumber, res.email);
-            } else {
-              openGoogleAccountAuthPopup(saved.email);
-            }
-          }).verifyAdminRoleByGoogleSession(saved.email);
-          return;
-        }
-
-        var resolvedRoom = resolveAdminRoomByEmail(saved.email);
-        if (resolvedRoom) {
-          finalizeAdminLogin(resolvedRoom, saved.email);
-        } else {
-          openGoogleAccountAuthPopup(saved.email);
-        }
-      });
-    }
-
-    function base64urlToUint8Array(base64url) {
-      var pad = '='.repeat((4 - base64url.length % 4) % 4);
-      var base64 = (base64url + pad).replace(/-/g, '+').replace(/_/g, '/');
-      var raw = atob(base64);
-      var arr = new Uint8Array(raw.length);
-      for (var i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
-      return arr;
-    }
-
-    function arrayBufferToBase64url(buffer) {
-      var bytes = new Uint8Array(buffer);
-      var bin = '';
-      for (var i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
-      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    }
-
-    function performWebAuthnPasskey(email, storedCredentialId) {
-      if (!window.PublicKeyCredential || !navigator.credentials) {
-        return Promise.resolve({ ok: false, isIframeBlocked: true, reason: 'WebAuthn unsupported' });
+      if (!adminLoginUrl) {
+        alert(state.lang === 'en'
+          ? 'Admin login is not configured yet (ADMIN_LOGIN_URL).'
+          : '管理者ログインの初期設定（ADMIN_LOGIN_URL）が完了していません。');
+        return;
       }
-      var challenge = new Uint8Array(32);
-      window.crypto.getRandomValues(challenge);
+      var nonce = newLoginNonce();
+      try { localStorage.setItem(ADMIN_LOGIN_NONCE_KEY, nonce); } catch (e) {}
+      // GASの画面はiframe内のため、ページ全体をGoogleログインへ移動する
+      window.open(adminLoginUrl + '?n=' + nonce, '_top');
+    }
 
-      if (storedCredentialId) {
-        return navigator.credentials.get({
-          publicKey: {
-            challenge: challenge,
-            allowCredentials: [{ id: base64urlToUint8Array(storedCredentialId), type: 'public-key' }],
-            userVerification: 'required',
-            timeout: 60000
+    // Googleログインから戻ってきたとき（URLに adminTicket が付く）にサーバーで検証して入室
+    function consumeAdminTicketFromUrl() {
+      if (isStandaloneDemoEnv() || !google.script.url) return;
+      google.script.url.getLocation(function(loc) {
+        var ticket = loc && loc.parameter && loc.parameter.adminTicket;
+        if (!ticket) return;
+        var nonce = '';
+        try { nonce = localStorage.getItem(ADMIN_LOGIN_NONCE_KEY) || ''; } catch (e) {}
+        var usedKey = 'condo_admin_ticket_used';
+        try { if (sessionStorage.getItem(usedKey) === ticket) return; sessionStorage.setItem(usedKey, ticket); } catch (e) {}
+        gasCall('loginAdminWithGoogleTicket', [ticket, nonce], {
+          onSuccess: function(res) {
+            try { localStorage.removeItem(ADMIN_LOGIN_NONCE_KEY); } catch (e) {}
+            if (res && res.success && res.token) {
+              saveSession(res);
+              finalizeAdminLogin(res.roomNumber, res.email);
+              fetchInitialData();
+              return;
+            }
+            alert(res && res.error === 'NOT_ADMIN'
+              ? (state.lang === 'en'
+                ? 'This Google account (' + res.email + ') is not registered as a board admin.'
+                : 'このGoogleアカウント（' + res.email + '）は理事会の管理者として登録されていません。')
+              : (state.lang === 'en'
+                ? 'Login link expired. Please tap "Log in as Admin" again.'
+                : 'ログインの有効期限が切れました。もう一度「管理者としてログイン」を押してください。'));
           }
-        }).then(function(assertion) {
-          return { ok: true, mode: 'get', credentialId: arrayBufferToBase64url(assertion.rawId) };
-        }).catch(function(err) {
-          var msg = String(err && (err.message || err.name) || '');
-          var isIframeBlocked = (window.self !== window.top) || (err && (err.name === 'SecurityError' || err.name === 'NotSupportedError' || err.name === 'NotAllowedError')) || msg.indexOf('Permissions') !== -1 || msg.indexOf('publickey-credentials') !== -1;
-          if (isIframeBlocked) {
-            return { ok: false, isIframeBlocked: true, reason: msg };
-          }
-          return { ok: false, isIframeBlocked: false, reason: msg || 'Passkey verification cancelled' };
         });
-      }
-
-      var userBytes = new TextEncoder().encode(email);
-      return navigator.credentials.create({
-        publicKey: {
-          challenge: challenge,
-          rp: { name: APP_CONFIG.buildingNameJa + ' 管理組合' },
-          user: { id: userBytes, name: email, displayName: email },
-          pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
-          authenticatorSelection: { userVerification: 'required', residentKey: 'preferred' },
-          timeout: 60000
-        }
-      }).then(function(cred) {
-        return { ok: true, mode: 'create', credentialId: arrayBufferToBase64url(cred.rawId) };
-      }).catch(function(err) {
-        var msg = String(err && (err.message || err.name) || '');
-        var isIframeBlocked = (window.self !== window.top) || (err && (err.name === 'SecurityError' || err.name === 'NotSupportedError' || err.name === 'NotAllowedError')) || msg.indexOf('Permissions') !== -1 || msg.indexOf('publickey-credentials') !== -1;
-        if (isIframeBlocked) {
-          return { ok: false, isIframeBlocked: true, reason: msg };
-        }
-        return { ok: false, isIframeBlocked: false, reason: msg || 'Passkey registration cancelled' };
       });
     }
 
+    // デモ環境専用: 入力メールで疑似ログイン（本番ではこのボタンは使われない）
     function executePasskeyAdminLogin() {
-      var errBox = document.getElementById('passkeyErrorBox');
-      errBox.classList.add('hidden');
       var emailInput = document.getElementById('inputAdminEmail').value.trim().toLowerCase();
-
-      if (!isStandaloneDemoEnv()) {
-        google.script.run.withFailureHandler(function(err) {
-          errBox.innerText = '🚫 サーバー認証エラー: ' + (err && err.message ? err.message : String(err));
-          errBox.classList.remove('hidden');
-        }).withSuccessHandler(function(res) {
-          if (!res || !res.isAdmin || !res.roomNumber) {
-            writeAuditLog('ADMIN_LOGIN_REJECTED', (res && res.email) || emailInput || 'Unknown', '-', 'Unregistered Google account rejected');
-            errBox.innerText = state.lang === 'en'
-              ? '🚫 Access Denied: This Google account is not registered as an HOA Board Admin.'
-              : '🚫 認証拒否: 入力されたGoogleアカウントは理事会（役員グループ）として登録されていません。（判定対象: ' + ((res && res.email) || '未取得') + ' / 理由: ' + ((res && res.reason) || 'null') + '）';
-            errBox.classList.remove('hidden');
-            return;
-          }
-
-          var storedCred = (res.credentialId && res.credentialId.indexOf('google-passkey-') !== 0) ? res.credentialId : '';
-          performWebAuthnPasskey(res.email, storedCred).then(function(pkRes) {
-            if (pkRes.ok) {
-              saveDevicePasskey(res.email, res.roomNumber, pkRes.credentialId);
-              if (pkRes.mode === 'create') {
-                google.script.run.withFailureHandler(function(err) {
-                  errBox.innerText = '🚫 パスキー登録の通信に失敗しました: ' + (err && err.message ? err.message : String(err)) + '（LINEから開き直すか、シークレットタブでお試しください）';
-                  errBox.classList.remove('hidden');
-                }).withSuccessHandler(function() {
-                  finalizeAdminLogin(res.roomNumber, res.email);
-                }).registerAdminPasskey(res.email, res.roomNumber, pkRes.credentialId);
-              } else {
-                google.script.run.withFailureHandler(function(err) {
-                  errBox.innerText = '🚫 パスキー照合の通信に失敗しました: ' + (err && err.message ? err.message : String(err)) + '（LINEから開き直すか、シークレットタブでお試しください）';
-                  errBox.classList.remove('hidden');
-                }).withSuccessHandler(function(vRes) {
-                  if (vRes && vRes.verified) {
-                    finalizeAdminLogin(res.roomNumber, res.email);
-                  } else {
-                    writeAuditLog('ADMIN_PASSKEY_MISMATCH', res.email, res.roomNumber, 'Credential mismatch');
-                    errBox.innerText = '🚫 パスキーの照合に失敗しました。登録済みの端末でお試しください。';
-                    errBox.classList.remove('hidden');
-                  }
-                }).verifyAdminPasskeyAssertion(res.email, pkRes.credentialId);
-              }
-              return;
-            }
-
-            // GAS埋め込みフレーム等でWebAuthnが制限されている場合は、Googleアカウント認証Popupの照合成功をもってデバイス保存＆即時入室
-            if (pkRes.isIframeBlocked) {
-              var fallbackCred = res.credentialId || ('google-passkey-' + res.roomNumber);
-              saveDevicePasskey(res.email, res.roomNumber, fallbackCred);
-              finalizeAdminLogin(res.roomNumber, res.email);
-              return;
-            }
-
-            /* ============================================================================
-             * [v2.1.0 コメントアウト保持]
-             * 災害場面ではワンタイムパスワード（OTP）のメール送受信に時間がかかるため無効化。
-             * 削除せずコメントとして保持します。
-             * ============================================================================
-            if (pkRes.fallbackOtp) {
-              pendingOtpAdminSession = { email: res.email, roomNumber: res.roomNumber };
-              google.script.run.withSuccessHandler(function(otpRes) {
-                if (otpRes && otpRes.success) {
-                  otpBox.classList.remove('hidden');
-                  document.getElementById('inputAdminOtp').value = '';
-                  document.getElementById('inputAdminOtp').focus();
-                } else {
-                  errBox.innerText = '🚫 パスキーAPIが制限されており、確認メールの送信にも失敗しました。（' + ((otpRes && otpRes.error) || '詳細不明') + '）';
-                  errBox.classList.remove('hidden');
-                }
-              }).sendAdminOtpEmail(res.email);
-              return;
-            }
-            ============================================================================ */
-
-            writeAuditLog('ADMIN_PASSKEY_CANCELLED', res.email, res.roomNumber, pkRes.reason);
-            errBox.innerText = '🚫 パスキー生体認証が完了しませんでした（' + pkRes.reason + '）。';
-            errBox.classList.remove('hidden');
-          });
-        }).verifyAdminRoleByGoogleSession(emailInput);
-        return;
-      }
-
       var resolvedRoom = resolveAdminRoomByEmail(emailInput);
       if (!resolvedRoom) {
-        writeAuditLog('ADMIN_LOGIN_REJECTED', emailInput || 'Empty', '-', 'Unregistered email rejected');
-        errBox.innerText = state.lang === 'en'
-          ? '🚫 Access Denied: This Google email is not registered as an HOA Board Admin. (Try board401@example.com in Demo)'
-          : '🚫 認証拒否: 入力されたGoogleアカウントは理事会（管理者マスタ）に登録されていません。';
-        errBox.classList.remove('hidden');
+        showAdminAuthError(state.lang === 'en' ? '🚫 Not a registered admin email.' : '🚫 管理者として登録されていないアドレスです。');
         return;
       }
-
-      performWebAuthnPasskey(emailInput, '').then(function(pkRes) {
-        saveDevicePasskey(emailInput, resolvedRoom, pkRes.credentialId || ('google-passkey-' + resolvedRoom));
-        finalizeAdminLogin(resolvedRoom, emailInput);
-      });
+      finalizeAdminLogin(resolvedRoom, emailInput || 'board401@example.com');
     }
-
-    /* [v2.1.0 コメントアウト保持: ワンタイムパスワード検証関数]
-    function executeOtpAdminVerify() {
-      if (!pendingOtpAdminSession) return;
-      var errBox = document.getElementById('passkeyErrorBox');
-      errBox.classList.add('hidden');
-      var otpVal = document.getElementById('inputAdminOtp').value.trim();
-      if (!otpVal) return;
-
-      google.script.run.withSuccessHandler(function(res) {
-        if (res && res.verified) {
-          var target = pendingOtpAdminSession;
-          pendingOtpAdminSession = null;
-          document.getElementById('otpFallbackBox').classList.add('hidden');
-          finalizeAdminLogin(target.roomNumber, target.email);
-        } else {
-          writeAuditLog('ADMIN_OTP_FAILED', pendingOtpAdminSession.email, pendingOtpAdminSession.roomNumber, (res && res.reason) || 'OTP mismatch');
-          errBox.innerText = '🚫 確認コードが一致しないか有効期限切れです。';
-          errBox.classList.remove('hidden');
-        }
-      }).verifyAdminOtp(pendingOtpAdminSession.email, otpVal);
-    }
-    */
 
     function finalizeAdminLogin(resolvedRoom, verifiedEmail) {
       var adminUser = state.users.find(function(u) { return String(u.roomNumber) === String(resolvedRoom); });
@@ -3413,6 +3340,11 @@
 
       if (status === '未回答') {
         delete state.safetyAnswers[roomNum];
+        var pend = getPendingAnswers();
+        if (pend[roomNum]) { delete pend[roomNum]; setPendingAnswers(pend); updatePendingBanner(); }
+        if (!isStandaloneDemoEnv()) {
+          gasCall('clearRoomAnswer', [roomNum]);
+        }
         saveState();
         writeAuditLog('ADMIN_OVERRIDE_RESET_ROOM', actorStr, roomNum, 'Reset unit status to Unconfirmed');
         document.getElementById('roomModal').classList.add('hidden');
@@ -3897,7 +3829,7 @@
               '<strong>' + unitTitle + ' — <span style="color:' + statusColor + ';">' + stLabel + '<\/span>' + preSupportBadge + powerBadge + waterBadge + doorStuckBadge + otherIssueBadge + '<\/strong>' +
               '<span style="font-size:0.75rem; color:#64748b;">' + safeSummary + '<\/span>' +
             '<\/div>' +
-            (displayMemo ? ('<div style="font-size:0.82rem; color:#334155; margin-top:0.25rem;">' + displayMemo + '<\/div>') : '');
+            (displayMemo ? ('<div style="font-size:0.82rem; color:#334155; margin-top:0.25rem;">' + escapeHtml(displayMemo) + '<\/div>') : '');
           rescueListEl.appendChild(div);
         });
       }
@@ -3936,7 +3868,7 @@
               '<strong>' + unitTitle + ' — <span style="color:#be123c;">' + preBadge + '<\/span>' + rescueTag + '<\/strong>' +
               '<span style="font-size:0.75rem; font-weight:700; color:' + (curSt === '未回答' ? '#b45309' : (isRescueToo ? '#dc2626' : '#0f766e')) + ';">' + stText + '<\/span>' +
             '<\/div>' +
-            '<div style="font-size:0.8rem; color:#881337; margin-top:0.25rem;">' + (item.user.supportNote || (isEn ? 'Welfare check required' : '要配慮対象')) + '<\/div>';
+            '<div style="font-size:0.8rem; color:#881337; margin-top:0.25rem;">' + escapeHtml(item.user.supportNote || (isEn ? 'Welfare check required' : '要配慮対象')) + '<\/div>';
           supportList.appendChild(div);
         });
       }
@@ -4216,7 +4148,7 @@
             '<td><strong>' + (isEn ? ('#' + item.user.roomNumber) : (item.user.roomNumber + '号室')) + '<\/strong><\/td>' +
             '<td style="color:' + stClr + '; font-weight:800;">' + translateStatusLabel(item.ans.safetyStatus) + doorTagBadge + pwrBadge + wtrBadge + stuckBadge + otherBadge + '<\/td>' +
             '<td>' + (item.ans.isProxy ? (isEn ? '[Proxy]' : '[代行]') : (item.ans.safeCount + '/' + item.ans.memberCount)) + '<\/td>' +
-            '<td>' + (repDisplayMemo || '-') + '<\/td>' +
+            '<td>' + escapeHtml(repDisplayMemo || '-') + '<\/td>' +
           '<\/tr>';
         });
         html += '<\/tbody><\/table>';
@@ -4244,7 +4176,7 @@
             '<td><strong>' + maskedRoomLabel + '<\/strong><\/td>' +
             '<td style="color:' + (isRescToo ? '#dc2626' : '#be123c') + '; font-weight:800;">🤝 ' + stBadge + extra + '<\/td>' +
             '<td>' + (ans ? (ans.isProxy ? (isEn ? '[Proxy]' : '[代行]') : (ans.safeCount + '/' + ans.memberCount)) : (isEn ? 'Pending' : '未回答')) + '<\/td>' +
-            '<td>' + (item.user.supportNote || (isEn ? 'Welfare check' : '要配慮対象')) + '<\/td>' +
+            '<td>' + escapeHtml(item.user.supportNote || (isEn ? 'Welfare check' : '要配慮対象')) + '<\/td>' +
           '<\/tr>';
         });
         html += '<\/tbody><\/table>';
