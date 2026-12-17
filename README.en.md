@@ -3,7 +3,7 @@ created: 2026-11-07
 tags: [ai-generated, gemini-generated]
 ---
 
-# 🏢 Condominium & Apartment Emergency Safety Check System (Open Source Edition v2.6)
+# 🏢 Condominium & Apartment Emergency Safety Check System (Open Source Edition v2.7)
 
 **[🇯🇵 日本語版 README はこちら](./README.md)** ｜ **[📝 Changelog](./CHANGELOG.md)**
 
@@ -35,7 +35,7 @@ Try the system right now in your browser! You can switch between **English** and
 2. **Strong Defense Against Data Leakage (Private Drive DB, Server-Side Authorization & Google Account (Passkey) Admin Login)**
    - **Zero Public Folder Sharing**: Automatically creates an annual folder hierarchy (`My Drive > 安否確認システム > 2026年版`) inside the Board's Google Drive. **You do NOT need to share the Google Drive folder or Spreadsheet publicly with residents**, eliminating direct database exposure.
    - **Default-Private Public Map & Print/PDF Privacy Masking for Support Registry (v2.2)**: The resident-facing building map is **hidden by default** (`ALLOW_RESIDENT_PUBLIC_MAP: false`), and pre-registered **Support-Needed Units (`🤝`)** are strictly visible to Board Admins only. When printing or saving the **1-page A4 report / PDF**, unit numbers on the floor map are displayed normally while the `🤝` badge is hidden on the map, and unit numbers in the bottom Pre-Registered Support table are automatically masked (`#***` / `***号室`) to protect resident privacy on printed sheets.
-   - **Server-Side Authorization (v2.6)**: Every server function verifies a signed session. Resident PINs are checked on the server (15-minute lock after 10 failures), and nothing personal (PINs, names, emails, support notes, memos) is sent to a page before login. Residents only receive their own unit's answer.
+   - **Server-Side Authorization (v2.6)**: Every server function verifies a signed session. Resident PINs are checked on the server (a 15-minute pause after 10 failures on the same device, so others cannot lock a resident out), and nothing personal (PINs, names, emails, support notes, memos) is sent to a page before login. Residents only receive their own unit's answer (with the public map on, other units show only "rescue requested" or "answered"). Answers are saved without a global lock, so a burst right after a disaster does not queue up (v2.7).
    - **Admin Login with Google Account / Passkey (v2.6)**: A small separate GAS project ([`admin-login/`](./admin-login/)) passes the Google-verified email to the main app, which matches it against admins in `m_users`. With a passkey on the Google account, admins sign in with Face ID / fingerprint. Setup: [docs/05](./docs/05_admin_login_setup.md).
 3. **Inclusive Hybrid Operation (Coexisting with Magnetic Door Tags, Registration/Safe-at-Home Rates & 2-Table A4 Report)**
    - Residents report **Safe at Home / Evacuated / Rescue Request**, plus an independent **Door Safety Tag Posted (`🚪`)** checkbox designed to **coexist with existing magnetic door-tag / safety placard methods** so safety can be confirmed reliably through both digital reporting and physical door checks, alongside **Entrance Door Jammed (`🔒`) / Other Damage (`⚠️`)** checkboxes.
@@ -54,7 +54,7 @@ Detailed operational guides are available in the [`docs/`](./docs/) directory:
 - **[🔄 03. Annual Handover Manual (`docs/03_annual_handover.md`)](./docs/03_annual_handover.md)** — Fiscal year URL rotation, data archiving, and board member transition checklist.
 - **[🚨 04. Safety Drill & Emergency Operation Guide (`docs/04_drill_operation.md`)](./docs/04_drill_operation.md)** — Drill day workflow, admin proxy reporting (`[代]`), and 1-page A4 report printing/PDF export.
 - **[🔑 05. Admin Login Setup (`docs/05_admin_login_setup.md`)](./docs/05_admin_login_setup.md)** — v2.6 admin login via Google account (passkey) and troubleshooting (Japanese).
-- **[📝 Changelog (`CHANGELOG.md`)](./CHANGELOG.md)** — Version history from v1.0.0 to v2.6.
+- **[📝 Changelog (`CHANGELOG.md`)](./CHANGELOG.md)** — Version history from v1.0.0 to v2.7.
 
 ---
 

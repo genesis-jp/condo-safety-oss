@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <title>マンション安否確認システム v2.6 / Condo Resident Safety Check System v2.6</title>
+  <title>マンション安否確認システム v2.7 / Condo Resident Safety Check System v2.7</title>
   <style>
     :root {
       --primary-color: #0f766e;
@@ -373,6 +373,7 @@
     .room-cell.status-要支援,
     .room-cell.status-救助要請 { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
     .room-cell.status-避難中 { background: #f3e8ff; color: #6b21a8; border: 1px solid #d8b4fe; }
+    .room-cell.status-回答済み { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
     .room-cell.has-email { border: 2.5px solid #1e3a8a !important; box-shadow: 0 0 0 1px #1e3a8a !important; }
     .room-cell.is-admin { border: 3px solid #d97706 !important; box-shadow: 0 0 0 1px #d97706 !important; }
     .room-cell.is-needs-support { background-image: linear-gradient(135deg, rgba(225, 29, 72, 0.14) 25%, transparent 25%, transparent 50%, rgba(225, 29, 72, 0.14) 50%, rgba(225, 29, 72, 0.14) 75%, transparent 75%, transparent); background-size: 12px 12px; }
@@ -696,7 +697,7 @@
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
       </svg>
-      <span id="headerAppTitle">サンプルレジデンス 安否確認 v2.6</span>
+      <span id="headerAppTitle">サンプルレジデンス 安否確認 v2.7</span>
       <span id="termBadge" class="badge-term">2026年度 (第12期)</span>
       <span id="trainingBadge" class="badge-training">訓練モード</span>
     </div>
@@ -716,7 +717,7 @@
     <div id="loginView" class="main-card" style="max-width: 490px; margin: 2.2rem auto; text-align: center;">
       <div style="margin-bottom: 1rem;">
         <span id="loginBadgeOrg" style="background:#f0fdfa; color:#0f766e; border:1px solid #99f6e4; font-size:0.78rem; font-weight:800; padding:0.2rem 0.65rem; border-radius:99px;">
-          🏢 サンプルレジデンス 管理組合【2026年度版】v2.6
+          🏢 サンプルレジデンス 管理組合【2026年度版】v2.7
         </span>
         <h2 id="loginMainTitle" style="color: #0f766e; margin-top: 0.6rem; font-size: 1.45rem;">マンション安否確認システム</h2>
         <p id="loginSubTitle" style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.25rem;">
@@ -857,10 +858,10 @@
 
       <div class="dashboard-top-bar">
         <div class="dashboard-title">
-          <span id="dashboardMainHeading">🏢 マンション安否確認ダッシュボード (v2.6)</span>
+          <span id="dashboardMainHeading">🏢 マンション安否確認ダッシュボード (v2.7)</span>
           <span id="dashboardTargetTotal" style="font-size:0.84rem; font-weight:800; background:#eff6ff; color:#1e3a8a; border:1px solid #bfdbfe; padding:0.2rem 0.65rem; border-radius:99px;">対象世帯 全97世帯</span>
           <span id="dashboardModeSub" style="font-size:0.82rem; background:#f0fdfa; color:#0f766e; border:1px solid #99f6e4; padding:0.2rem 0.6rem; border-radius:99px;">
-            🔐 管理者モード v2.6 (代行入力可)
+            🔐 管理者モード v2.7 (代行入力可)
           </span>
         </div>
 
@@ -1376,7 +1377,7 @@
         demoResidentBtn: '🏠 住民回答画面を体験 (305号室)',
         demoSampleBtn: '🧪 サンプル訓練データ投入',
         demoPrintBtn: '🖨️ A4記録シート出力',
-        headerAppTitle: APP_CONFIG.buildingNameJa + ' 安否確認 v2.6',
+        headerAppTitle: APP_CONFIG.buildingNameJa + ' 安否確認 v2.7',
         trainingModeBadge: '訓練モード',
         emergencyModeBadge: '🚨 災害本稼働',
         onlineStatus: '● オンライン稼働中',
@@ -1386,7 +1387,7 @@
         toAdminDashBtn: '🏢 管理画面へ戻る',
         toPublicMapBtn: '🗺️ マンション全体状況を見る(閲覧専用)',
         backToMyReportBtn: '📝 自室の安否報告へ戻る',
-        loginBadgeOrg: '🏢 ' + APP_CONFIG.buildingNameJa + ' 管理組合【' + APP_CONFIG.termTitleJa + '】v2.6',
+        loginBadgeOrg: '🏢 ' + APP_CONFIG.buildingNameJa + ' 管理組合【' + APP_CONFIG.termTitleJa + '】v2.7',
         loginMainTitle: 'マンション安否確認システム',
         loginSubTitle: '災害時・防災訓練時の世帯安否報告および本部集計システム',
         tabResidentLogin: '🏠 一般世帯ログイン',
@@ -1423,8 +1424,8 @@
         lblResStep3: '3. 備考・連絡事項 (負傷・支援要請・避難先など)',
         phInputMemo: '例: 全員無事です / 高齢のため階段移動に手助けが必要です 等',
         btnSubmitResidentAnswer: '✅ 安否状況を報告・更新する',
-        dashboardMainHeading: '🏢 ' + APP_CONFIG.buildingNameJa + ' 安否確認ダッシュボード (v2.6)',
-        modeSubAdmin: '🔐 管理者モード v2.6 (代行入力・印刷出力可)',
+        dashboardMainHeading: '🏢 ' + APP_CONFIG.buildingNameJa + ' 安否確認ダッシュボード (v2.7)',
+        modeSubAdmin: '🔐 管理者モード v2.7 (代行入力・印刷出力可)',
         modeSubPublic: '👁️ 一般住民向け 全体状況閲覧モード (個人メモ非表示)',
         btnQuickProxyInput: '✏️ 部屋番号を指定して代行入力',
         btnOpenTermModal: '📅 年度・管理者設定',
@@ -1542,7 +1543,7 @@
         repSupportPriorityLbl: '優先確認対象',
         repNotesTitle: '📣 対策本部 連絡事項・訓練記録メモ',
         repNotesEditHint: '(直接編集して印刷可能)',
-        repFooterLeft: APP_CONFIG.buildingNameJa + ' マンション安否確認システム v2.6 — 掲示・防災訓練記録用帳票',
+        repFooterLeft: APP_CONFIG.buildingNameJa + ' マンション安否確認システム v2.7 — 掲示・防災訓練記録用帳票',
         repFooterRight: '確認責任者サイン欄: ________________________',
         residentBannerHeaderEmergency: '【緊急・災害本番】管理組合・対策本部からの重要連絡',
         loginEmergencyTitle: '🚨 災害本番稼働中',
@@ -1557,7 +1558,7 @@
         demoResidentBtn: '🏠 Try Resident Form (Unit 305)',
         demoSampleBtn: '🧪 Load Sample Drill Data',
         demoPrintBtn: '🖨️ A4 Printable Report',
-        headerAppTitle: APP_CONFIG.buildingNameEn + ' Safety Check v2.6',
+        headerAppTitle: APP_CONFIG.buildingNameEn + ' Safety Check v2.7',
         trainingModeBadge: 'Drill Mode',
         emergencyModeBadge: '🚨 Emergency Active',
         onlineStatus: '● System Online',
@@ -1567,7 +1568,7 @@
         toAdminDashBtn: '🏢 Admin Dashboard',
         toPublicMapBtn: '🗺️ Building Status Map (Public View)',
         backToMyReportBtn: '📝 Back to My Unit Report',
-        loginBadgeOrg: '🏢 ' + APP_CONFIG.buildingNameEn + ' HOA Board [' + APP_CONFIG.termTitleEn + '] v2.6',
+        loginBadgeOrg: '🏢 ' + APP_CONFIG.buildingNameEn + ' HOA Board [' + APP_CONFIG.termTitleEn + '] v2.7',
         loginMainTitle: 'Resident Safety Check System',
         loginSubTitle: 'Emergency & Disaster Drill Household Safety Reporting and HOA HQ Dashboard',
         tabResidentLogin: '🏠 Resident Login',
@@ -1605,8 +1606,8 @@
         lblResStep3: '3. Notes / Assistance Needed / Evacuation Location',
         phInputMemo: 'e.g., Everyone is safe / Need assistance with stairs on 3rd floor',
         btnSubmitResidentAnswer: '✅ Submit Safety Report',
-        dashboardMainHeading: '🏢 ' + APP_CONFIG.buildingNameEn + ' Safety Dashboard (v2.6)',
-        modeSubAdmin: '🔐 Admin Mode v2.6 (Proxy Entry & Print Enabled)',
+        dashboardMainHeading: '🏢 ' + APP_CONFIG.buildingNameEn + ' Safety Dashboard (v2.7)',
+        modeSubAdmin: '🔐 Admin Mode v2.7 (Proxy Entry & Print Enabled)',
         modeSubPublic: '👁️ Resident Public View (Personal Notes Masked)',
         btnQuickProxyInput: '✏️ Proxy Entry by Unit #',
         btnOpenTermModal: '📅 Annual Term & Admin Setup',
@@ -1724,7 +1725,7 @@
         repSupportPriorityLbl: 'Priority Follow-up',
         repNotesTitle: '📣 Emergency HQ Notes & Drill Summary',
         repNotesEditHint: '(Editable before printing)',
-        repFooterLeft: APP_CONFIG.buildingNameEn + ' Resident Safety System v2.6 — Official Drill & Emergency Record',
+        repFooterLeft: APP_CONFIG.buildingNameEn + ' Resident Safety System v2.7 — Official Drill & Emergency Record',
         repFooterRight: 'Verified by (Signature): ________________________',
         residentBannerHeaderEmergency: '[REAL EMERGENCY] Urgent Notice from HOA Disaster HQ',
         loginEmergencyTitle: '🚨 REAL EMERGENCY MODE ACTIVE',
@@ -1764,6 +1765,7 @@
       if (rawStatus === '玄関ドア安否掲出中') return 'Door Tag';
       if (rawStatus === '救助要請' || rawStatus === '要支援') return 'Rescue Req';
       if (rawStatus === '避難中') return 'Evacuated';
+      if (rawStatus === '回答済み') return 'Answered';
       return 'Unconfirmed';
     }
 
@@ -2078,6 +2080,20 @@
         if (!s || !s.token || Number(s.expiresAt || 0) < Date.now()) return null;
         return s;
       } catch (e) { return null; }
+    }
+    // [v2.7] PINの連続失敗による停止は端末ごと（他人の操作で自分が締め出されないように）
+    function getDeviceId() {
+      var key = 'condo_device_id_v27';
+      try {
+        var id = localStorage.getItem(key);
+        if (!id) {
+          var arr = new Uint8Array(16);
+          (window.crypto || window.msCrypto).getRandomValues(arr);
+          id = Array.prototype.map.call(arr, function(b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+          localStorage.setItem(key, id);
+        }
+        return id;
+      } catch (e) { return ''; }
     }
     function getAuthToken() {
       var s = getSession();
@@ -2397,29 +2413,22 @@
           if (cfg.trainingAnnouncement) state.trainingAnnouncement = cfg.trainingAnnouncement;
           if (cfg.emergencyAnnouncement) state.emergencyAnnouncement = cfg.emergencyAnnouncement;
         }
-        var savedSupport = localStorage.getItem('condo_oss_support');
-        if (savedSupport) {
-          var supMap = JSON.parse(savedSupport);
-          state.users.forEach(function(u) {
-            if (supMap[u.roomNumber]) {
-              u.needsSupport = !!supMap[u.roomNumber].needsSupport;
-              u.supportNote = supMap[u.roomNumber].supportNote || '';
-            }
-          });
-        }
+        // [v2.7] 要配慮世帯の情報は端末に保存しない（以前の版で保存されたものは削除）
+        localStorage.removeItem('condo_oss_support');
       } catch (e) {}
     }
 
     function saveState() {
       try {
-        localStorage.setItem('condo_oss_answers', JSON.stringify(state.safetyAnswers));
-        var supMap = {};
-        state.users.forEach(function(u) {
-          if (state.isAdminAuthenticated && (u.needsSupport || u.supportNote)) {
-            supMap[u.roomNumber] = { needsSupport: !!u.needsSupport, supportNote: u.supportNote || '' };
-          }
+        // [v2.7] 端末にはメモ・記録者を除いた回答だけを保存する（要配慮世帯の情報は保存しない）
+        var slim = {};
+        Object.keys(state.safetyAnswers || {}).forEach(function(k) {
+          var a = state.safetyAnswers[k] || {};
+          var c = {};
+          Object.keys(a).forEach(function(f) { if (f !== 'memo' && f !== 'updatedBy') c[f] = a[f]; });
+          slim[k] = c;
         });
-        localStorage.setItem('condo_oss_support', JSON.stringify(supMap));
+        localStorage.setItem('condo_oss_answers', JSON.stringify(slim));
         localStorage.setItem('condo_oss_config', JSON.stringify({
           termTitle: state.termTitle,
           isTrainingMode: state.isTrainingMode,
@@ -3050,7 +3059,7 @@
 
     function loginAsResident(roomNumber, pinCode) {
       if (!isStandaloneDemoEnv()) {
-        gasCall('loginResident', [String(roomNumber).trim(), String(pinCode).trim()], {
+        gasCall('loginResident', [String(roomNumber).trim(), String(pinCode).trim(), getDeviceId()], {
           onSuccess: function(res) {
             if (res && res.success && res.token) {
               saveSession(res);
@@ -3062,8 +3071,8 @@
               fetchInitialData();
             } else if (res && res.error === 'LOCKED') {
               alert(state.lang === 'en'
-                ? 'Too many failed attempts. Please wait 15 minutes and try again.'
-                : '入力の誤りが続いたため、15分間ログインを停止しています。時間をおいてお試しください。');
+                ? 'Too many failed attempts on this device. Please wait 15 minutes, or ask a board member to enter your status for you.'
+                : '入力の誤りが続いたため、この端末からのログインを15分間停止しています。時間をおいてお試しいただくか、役員に代行入力を依頼してください。');
             } else {
               alert(state.lang === 'en'
                 ? 'Invalid Unit Number or PIN code.'
@@ -3933,7 +3942,7 @@
           var doorIcons = (ans && (ans.isDoorTag || rawStatus === '玄関ドア安否掲出中') ? '🚪' : '') + (ans && ans.isDoorStuck ? DOOR_STUCK_ICON : '') + (ans && ans.isOtherIssue ? '⚠️' : '');
           var subLine = status === '未回答'
             ? '👥-'
-            : ('🆗' + ans.safeCount + '/' + ans.memberCount + (doorIcons ? ' ' + doorIcons : ''));
+            : (ans.limited ? '' : ('🆗' + ans.safeCount + '/' + ans.memberCount + (doorIcons ? ' ' + doorIcons : '')));
 
           cell.innerHTML =
             '<div>' + u.roomNumber + (u.isAdmin ? ' 👑' : (u.hasRegisteredEmail ? ' ✉' : '')) + supportBadge + '<\/div>' +
@@ -3969,7 +3978,7 @@
 
       var srcBadge = document.getElementById('modalInputSourceBadge');
       if (answer && answer.safetyStatus !== '未回答') {
-        srcBadge.innerText = translateStatusLabel(answer.safetyStatus) + (answer.isProxy
+        srcBadge.innerText = translateStatusLabel(answer.safetyStatus) + (answer.limited ? '' : answer.isProxy
           ? (isEn ? ' (Admin Proxy)' : ' (管理者代行)')
           : (isEn ? ' (Self Report)' : ' (本人回答)'));
         srcBadge.style.background = '#dcfce7';
