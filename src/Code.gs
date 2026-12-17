@@ -1,8 +1,18 @@
 /**
  * ============================================================================
- * 🏢 マンション・集合住宅 安否確認システム (Open Source Edition v2.6)
+ * 🏢 マンション・集合住宅 安否確認システム (Open Source Edition v2.7)
  * Condo / Apartment Resident Safety Check System — Google Apps Script Backend
  * ============================================================================
+ *
+ * [v2.7 負荷対策・追加のセキュリティ修正]
+ * - 回答保存でシステム全体の鍵を取らない（部屋ごとの行へ直接書き込み）。部屋→行の対応表をキャッシュ
+ * - ログイン時の操作記録は鍵なし・シートのみ（監査CSVの全文書き直しは管理操作だけ）
+ * - 存在しない部屋番号へのログイン失敗は記録しない（記録の大量書き込みを防ぐ）
+ * - PINの連続失敗による停止を「部屋単位」から「端末単位」に変更（他人の部屋を締め出せないように）
+ * - 全体マップ公開時も、未ログインの人には他室の状況を返さない。住民には他室の「要救助／回答済み」だけを返す
+ * - PINを変えると、その部屋の古いログイン（トークン）は使えなくなる
+ * - 初期データ取得を軽量化（キャッシュ、シートの自動補正は管理者表示時のみ）
+ * - 部屋番号が分からない管理者を「401号室」扱いにしない。ドライブ全体から同名ファイルを拾う処理を削除
  *
  * [v2.6 セキュリティ強化]
  * - すべての画面用サーバー関数でセッショントークン（HMAC署名）を検証。未ログイン・住民は管理操作不可
@@ -289,14 +299,7 @@ function getTargetSpreadsheet_() {
     return ss;
   }
 
-  const allFiles = DriveApp.getFilesByName(DEFAULT_CONFIG.DRIVE_DB_FILE_NAME);
-  if (allFiles.hasNext()) {
-    const file = allFiles.next();
-    try { file.moveTo(yearFolder); } catch (ignore) {}
-    ss = SpreadsheetApp.open(file);
-    props.setProperty(propKey, ss.getId());
-    return ss;
-  }
+  // [v2.7] ドライブ全体から同名ファイルを拾う処理は削除（別年度・別マンションのファイルを誤って開くのを防ぐ）
 
   ss = SpreadsheetApp.create(DEFAULT_CONFIG.DRIVE_DB_FILE_NAME);
   try { DriveApp.getFileById(ss.getId()).moveTo(yearFolder); } catch (ignore) {}
@@ -417,7 +420,11 @@ function getSession_(token) {
   const p = readToken_(token);
   if (!p) return null;
   if (p.role === 'resident' && p.room) {
-    return { role: 'resident', room: String(p.room), email: '' };
+    // [v2.7] 部屋が名簿にあり、PINが発行時から変わっていないことを確認（PIN変更で古いログインを無効化）
+    const room = String(p.room);
+    const tag = getRoomIndex_()[room];
+    if (!tag || !p.pv || !safeEquals_(String(p.pv), pinVersion_(tag))) return null;
+    return { role: 'resident', room: room, email: '' };
   }
   if (p.role === 'admin' && p.email) {
     const adm = resolveAdminByEmailCached_(p.email);
@@ -525,8 +532,8 @@ function resolveAdminByEmail_(email) {
       }
     } catch (e) {}
   }
-  // 役員グループ／オーナー権限はあるが部屋番号に未紐付けの場合は、管理者部屋リストの先頭として扱う
-  if (isGroupAdmin) return { email: target, room: String(activeAdminRooms[0] || '-') };
+  // [v2.7] 部屋番号に紐づかないグループ管理者は「-」（以前は管理者部屋リストの先頭の部屋として扱い、記録や代行入力の表示が別の部屋になっていた）
+  if (isGroupAdmin) return { email: target, room: '-' };
   return null;
 }
 
@@ -559,6 +566,142 @@ function clearAdminCheckCache_() {
   } catch (e) {}
 }
 
+/* ============================================================================
+ * [v2.7] 部屋の索引（キャッシュ）: { 部屋番号: PINのハッシュ }
+ * - ログイン・回答保存・セッション確認のたびに名簿シートを読まないためのもの
+ * - 名簿シートでPINや部屋を直接書き換えた場合、反映は最大10分後。すぐ反映したいときは
+ *   GASエディタで refreshCaches を実行する
+ * ============================================================================ */
+const ROOM_INDEX_CACHE_KEY = 'roomidx_v27';
+const ROOM_INDEX_TTL_SEC = 600;
+
+function normPin_(v) {
+  v = String(v || '').trim();
+  // スプレッドシートが "0305" を数値 305 に変換している場合があるため、数字だけのPINは先頭の0を無視して比較
+  return /^\d+$/.test(v) ? v.replace(/^0+/, '') : v;
+}
+
+function pinTag_(roomStr, pin) {
+  return sha256Hex_(roomStr + '|' + normPin_(pin)).slice(0, 32);
+}
+
+function pinVersion_(tag) {
+  return sha256Hex_(String(tag) + '|' + getSessionSecret_()).slice(0, 16);
+}
+
+function getRoomIndex_(force) {
+  const cache = CacheService.getScriptCache();
+  if (!force) {
+    const hit = cache.get(ROOM_INDEX_CACHE_KEY);
+    if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  }
+  const idx = {};
+  const ss = getTargetSpreadsheet_();
+  const sheet = ss.getSheetByName(SHEET_NAMES.USERS);
+  if (sheet && sheet.getLastRow() > 1) {
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, 5).getValues().forEach(function(r) {
+      const room = String(r[0] || '').trim();
+      if (!room || idx[room]) return;
+      const pin = String(r[4] || '').trim() || buildDefaultPinCode(room);
+      idx[room] = pinTag_(room, pin);
+    });
+  }
+  try { cache.put(ROOM_INDEX_CACHE_KEY, JSON.stringify(idx), ROOM_INDEX_TTL_SEC); } catch (e) {}
+  return idx;
+}
+
+/**
+ * 【GASエディタから実行】名簿（部屋・PIN）や回答シートを直接編集した後、キャッシュをすぐ作り直す
+ */
+function refreshCaches() {
+  assertEditorRun_();
+  const cache = CacheService.getScriptCache();
+  cache.removeAll([ROOM_INDEX_CACHE_KEY, STATUS_ROWMAP_CACHE_KEY, INITIAL_DATA_CACHE_KEY, PUBLIC_MAP_CACHE_KEY, INIT_OK_CACHE_KEY]);
+  const idx = getRoomIndex_(true);
+  const ss = getTargetSpreadsheet_();
+  ensureStatusRows_(ss.getSheetByName(SHEET_NAMES.STATUS), Object.keys(idx));
+  Logger.log('キャッシュを作り直しました（部屋数: ' + Object.keys(idx).length + '）');
+}
+
+/* ============================================================================
+ * [v2.7] 最新状態シートの「部屋 → 行番号」対応表（キャッシュ）
+ * - 回答保存は該当部屋の行だけを書き換えるため、システム全体の鍵を取らない
+ * - 行は削除しない（未回答に戻すときは2列目以降を消すだけ）ので、行番号は変わらない
+ * ============================================================================ */
+const STATUS_ROWMAP_CACHE_KEY = 'statusrows_v27';
+const STATUS_COLS = 13;
+
+function getStatusRowMap_(statusSheet, force) {
+  const cache = CacheService.getScriptCache();
+  if (!force) {
+    const hit = cache.get(STATUS_ROWMAP_CACHE_KEY);
+    if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  }
+  const map = {};
+  const last = statusSheet.getLastRow();
+  if (last > 1) {
+    statusSheet.getRange(2, 1, last - 1, 1).getValues().forEach(function(r, i) {
+      const room = String(r[0] || '').trim();
+      if (room && !map[room]) map[room] = i + 2;
+    });
+  }
+  try { cache.put(STATUS_ROWMAP_CACHE_KEY, JSON.stringify(map), 21600); } catch (e) {}
+  return map;
+}
+
+/** 該当部屋の行番号を返す。行がなければ（鍵を取って）追加する */
+function getStatusRow_(statusSheet, roomStr) {
+  let map = getStatusRowMap_(statusSheet, false);
+  let row = map[roomStr];
+  if (row && String(statusSheet.getRange(row, 1).getValue()).trim() === roomStr) return row;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    map = getStatusRowMap_(statusSheet, true);
+    row = map[roomStr];
+    if (!row) {
+      statusSheet.appendRow([roomStr]);
+      row = statusSheet.getLastRow();
+      map[roomStr] = row;
+      try { CacheService.getScriptCache().put(STATUS_ROWMAP_CACHE_KEY, JSON.stringify(map), 21600); } catch (e) {}
+    }
+    return row;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** 名簿の全部屋について最新状態シートに行を用意しておく（発災時に行の追加で待たないため） */
+function ensureStatusRows_(statusSheet, rooms) {
+  if (!statusSheet) return;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const map = getStatusRowMap_(statusSheet, true);
+    const missing = rooms.filter(function(r) { return !map[r]; });
+    if (missing.length) {
+      const start = Math.max(statusSheet.getLastRow(), 1) + 1;
+      statusSheet.getRange(start, 1, missing.length, 1).setNumberFormat('@').setValues(missing.map(function(r) { return [r]; }));
+    }
+    getStatusRowMap_(statusSheet, true);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function readStatusRowFor_(statusSheet, roomStr) {
+  if (!statusSheet || statusSheet.getLastRow() < 2) return null;
+  const map = getStatusRowMap_(statusSheet, false);
+  const row = map[roomStr];
+  if (!row) return null;
+  const vals = statusSheet.getRange(row, 1, 1, STATUS_COLS).getValues()[0];
+  if (String(vals[0]).trim() !== roomStr) {
+    const fresh = getStatusRowMap_(statusSheet, true)[roomStr];
+    return fresh ? statusSheet.getRange(fresh, 1, 1, STATUS_COLS).getValues()[0] : null;
+  }
+  return vals;
+}
+
 function findUserRow_(ss, roomStr) {
   const usersSheet = ss.getSheetByName(SHEET_NAMES.USERS);
   if (!usersSheet || usersSheet.getLastRow() < 2) return null;
@@ -572,33 +715,35 @@ function findUserRow_(ss, roomStr) {
 /**
  * 住民ログイン（部屋番号 + PIN をサーバーで照合）
  */
-function loginResident(_token, roomNumber, pinCode) {
+function loginResident(_token, roomNumber, pinCode, deviceId) {
   const roomStr = String(roomNumber || '').trim().slice(0, 20);
   const pinStr = String(pinCode || '').trim().slice(0, 40);
   if (!roomStr || !pinStr) return { success: false, error: 'INVALID_CREDENTIALS' };
 
+  // [v2.7] 連続失敗の停止は「部屋＋端末」単位。部屋単位だと、他人が10回間違えるだけで本人が15分ログインできなくなるため
+  const dev = String(deviceId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) || 'nodevice';
   const cache = CacheService.getScriptCache();
-  const failKey = 'pinfail_' + sha256Hex_(roomStr).slice(0, 32);
+  const failKey = 'pinfail_' + sha256Hex_(roomStr + '|' + dev).slice(0, 32);
   const fails = Number(cache.get(failKey) || 0);
   if (fails >= PIN_MAX_FAILS) {
     return { success: false, error: 'LOCKED' };
   }
 
-  const ss = getTargetSpreadsheet_();
-  const row = findUserRow_(ss, roomStr);
-  const expectedPin = row ? String(row[4] || buildDefaultPinCode(roomStr)).trim() : '';
-  // スプレッドシートが "0305" を数値 305 に変換している場合があるため、数字だけのPINは先頭の0を無視して比較
-  const normPin = function(v) { return /^\d+$/.test(v) ? v.replace(/^0+/, '') : v; };
-  if (!row || !expectedPin || !safeEquals_(normPin(pinStr), normPin(expectedPin))) {
-    cache.put(failKey, String(fails + 1), PIN_LOCK_SEC);
-    writeAuditLog_({ actionType: 'RESIDENT_LOGIN_FAILED', actor: 'Unit ' + roomStr + ' (PIN)', targetRoom: roomStr, detail: 'PIN mismatch (' + (fails + 1) + ')' });
+  const tag = getRoomIndex_()[roomStr];
+  if (!tag || !safeEquals_(tag, pinTag_(roomStr, pinStr))) {
+    const n = fails + 1;
+    cache.put(failKey, String(n), PIN_LOCK_SEC);
+    // 存在する部屋だけ、1回目と停止時だけ記録（記録の大量書き込みを防ぐ）
+    if (tag && (n === 1 || n === PIN_MAX_FAILS)) {
+      writeAuditLog_({ actionType: 'RESIDENT_LOGIN_FAILED', actor: 'Unit ' + roomStr + ' (PIN)', targetRoom: roomStr, detail: 'PIN mismatch (' + n + ')' }, { light: true });
+    }
     return { success: false, error: 'INVALID_CREDENTIALS' };
   }
-  cache.remove(failKey);
+  if (fails) cache.remove(failKey);
 
   const exp = Date.now() + RESIDENT_SESSION_TTL_SEC * 1000;
-  const token = signToken_({ role: 'resident', room: roomStr, exp: exp });
-  writeAuditLog_({ actionType: 'RESIDENT_LOGIN_SUCCESS', actor: 'Unit ' + roomStr + ' (PIN)', targetRoom: roomStr, detail: 'Resident login success' });
+  const token = signToken_({ role: 'resident', room: roomStr, pv: pinVersion_(tag), exp: exp });
+  writeAuditLog_({ actionType: 'RESIDENT_LOGIN_SUCCESS', actor: 'Unit ' + roomStr + ' (PIN)', targetRoom: roomStr, detail: 'Resident login success' }, { light: true });
   return { success: true, token: token, role: 'resident', roomNumber: roomStr, expiresAt: exp };
 }
 
@@ -628,7 +773,7 @@ function loginAdminWithGoogleTicket(_token, ticket, nonce) {
   const p = readSignedPayload_(ticket, secret);
   const nonceStr = String(nonce || '');
   if (!p || !p.email || !p.jti || !nonceStr || !safeEquals_(String(p.n || ''), nonceStr)) {
-    writeAuditLog_({ actionType: 'ADMIN_GOOGLE_LOGIN_REJECTED', actor: String((p && p.email) || 'unknown'), targetRoom: '-', detail: 'Invalid / expired / foreign ticket' });
+    writeAuditLog_({ actionType: 'ADMIN_GOOGLE_LOGIN_REJECTED', actor: String((p && p.email) || 'unknown'), targetRoom: '-', detail: 'Invalid / expired / foreign ticket' }, { light: true });
     return { success: false, error: 'INVALID_TICKET' };
   }
   if (Number(p.iat || 0) + ADMIN_TICKET_MAX_AGE_MS < Date.now()) return { success: false, error: 'INVALID_TICKET' };
@@ -640,7 +785,7 @@ function loginAdminWithGoogleTicket(_token, ticket, nonce) {
 
   const adm = resolveAdminByEmail_(p.email);
   if (!adm) {
-    writeAuditLog_({ actionType: 'ADMIN_GOOGLE_LOGIN_REJECTED', actor: normalizeEmail_(p.email), targetRoom: '-', detail: 'Not an admin' });
+    writeAuditLog_({ actionType: 'ADMIN_GOOGLE_LOGIN_REJECTED', actor: normalizeEmail_(p.email), targetRoom: '-', detail: 'Not an admin' }, { light: true });
     return { success: false, error: 'NOT_ADMIN', email: normalizeEmail_(p.email) };
   }
   const exp = Date.now() + ADMIN_SESSION_TTL_SEC * 1000;
@@ -674,24 +819,80 @@ function setupAdminLoginSecret() {
  * - 管理者    : 全データ（氏名・メール・要配慮情報・メモを含む）
  * ※PINコードは誰にも返しません
  * ============================================================================ */
+const PUBLIC_MAP_CACHE_KEY = 'pubmap_v27';
+const PUBLIC_CACHE_TTL_SEC = 15;
+const RESCUE_STATUSES = ['救助要請', '要支援'];
+
+/** [v2.7] 全体マップ公開時に住民へ返す他室の状況（「要救助」か「回答済み」かだけ）を15秒キャッシュ */
+function getPublicMap_(statusSheet) {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get(PUBLIC_MAP_CACHE_KEY);
+  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  const map = {};
+  if (statusSheet && statusSheet.getLastRow() > 1) {
+    statusSheet.getRange(2, 1, statusSheet.getLastRow() - 1, 4).getValues().forEach(function(r) {
+      const roomStr = String(r[0] || '').trim();
+      const st = String(r[3] || '');
+      if (!roomStr || !st || st === '未回答' || map[roomStr]) return;
+      map[roomStr] = RESCUE_STATUSES.indexOf(st) !== -1 ? '救助要請' : '回答済み';
+    });
+  }
+  try { cache.put(PUBLIC_MAP_CACHE_KEY, JSON.stringify(map), PUBLIC_CACHE_TTL_SEC); } catch (e) {}
+  return map;
+}
+
+function statusRowToAnswer_(r) {
+  return {
+    roomNumber: String(r[0]).trim(),
+    lastUpdated: String(r[1] || ''),
+    updatedBy: String(r[2] || ''),
+    safetyStatus: String(r[3] || '未回答'),
+    memberCount: Number(r[4] || 1),
+    safeCount: Number(r[5] || 0),
+    isPowerOutage: Boolean(r[6]),
+    isWaterOutage: Boolean(r[7]),
+    memo: String(r[8] || ''),
+    isProxy: Boolean(r[9]),
+    isDoorTag: Boolean(r[10]),
+    isDoorStuck: Boolean(r[11]),
+    isOtherIssue: Boolean(r[12])
+  };
+}
+
+/**
+ * [v2.7] 返すデータ
+ * - 未ログイン: 部屋番号の一覧・お知らせ・モードのみ（全体マップ公開時も他室の状況は返さない）
+ * - 住民      : 上記 ＋ 自室の回答（シートから直接読むので常に最新）。全体マップ公開時は他室の「救助要請／回答済み」だけ
+ * - 管理者    : 全データ（キャッシュを使わず最新を読む）
+ * 回答の保存ではキャッシュを捨てない（発災直後の一斉回答で毎回全件を読み直さないため）。住民・未ログイン向けの部屋一覧や設定は最大20秒遅れる。
+ */
 function getInitialData(token) {
   const session = getSession_(token);
   const isAdmin = Boolean(session && session.role === 'admin');
-  const ownRoom = session ? session.room : '';
-  const full = getFullInitialData_();
+  const full = getFullInitialData_(isAdmin);
 
   const safetyAnswers = {};
-  Object.keys(full.safetyAnswers).forEach(function(roomStr) {
-    const src = full.safetyAnswers[roomStr];
-    const isFull = isAdmin || roomStr === ownRoom;
-    if (!isFull && !full.allowResidentPublicMap) return;
-    const ans = Object.assign({}, src);
-    if (!isFull) {
-      delete ans.memo;
-      delete ans.updatedBy;
+  if (isAdmin) {
+    Object.keys(full.safetyAnswers).forEach(function(roomStr) {
+      safetyAnswers[roomStr] = Object.assign({}, full.safetyAnswers[roomStr]);
+    });
+  } else if (session && session.role === 'resident') {
+    const ss = getTargetSpreadsheet_();
+    const statusSheet = ss.getSheetByName(SHEET_NAMES.STATUS);
+    if (full.allowResidentPublicMap) {
+      const pub = getPublicMap_(statusSheet);
+      Object.keys(pub).forEach(function(room) {
+        safetyAnswers[room] = {
+          roomNumber: room, safetyStatus: pub[room], limited: true, lastUpdated: '',
+          memberCount: 0, safeCount: 0, isPowerOutage: false, isWaterOutage: false,
+          isProxy: false, isDoorTag: false, isDoorStuck: false, isOtherIssue: false
+        };
+      });
     }
-    safetyAnswers[roomStr] = ans;
-  });
+    delete safetyAnswers[session.room];
+    const own = readStatusRowFor_(statusSheet, session.room);
+    if (own && own[3]) safetyAnswers[session.room] = statusRowToAnswer_(own);
+  }
 
   const adminRoomToEmail = {};
   const users = full.users.map(function(src) {
@@ -737,11 +938,13 @@ function getInitialData(token) {
  * 全データの読込（内部用）。発災直後の同時アクセス集中対策として CacheService（20秒）を使用し、
  * 書き込み・設定変更時は即座にキャッシュを破棄します。※PINコードはキャッシュにも含めません
  */
-function getFullInitialData_() {
-  try {
-    const cached = CacheService.getScriptCache().get(INITIAL_DATA_CACHE_KEY);
-    if (cached) return JSON.parse(cached);
-  } catch (e) {}
+function getFullInitialData_(fresh) {
+  if (!fresh) {
+    try {
+      const cached = CacheService.getScriptCache().get(INITIAL_DATA_CACHE_KEY);
+      if (cached) return JSON.parse(cached);
+    } catch (e) {}
+  }
 
   initSpreadsheetIfNeeded_();
   const ss = getTargetSpreadsheet_();
@@ -754,8 +957,8 @@ function getFullInitialData_() {
     const rows = statusSheet.getDataRange().getValues();
     for (let i = 1; i < rows.length; i++) {
       const [roomNumber, lastUpdated, updatedBy, safetyStatus, memberCount, safeCount, isPowerOutage, isWaterOutage, memo, isProxy, isDoorTag, isDoorStuck, isOtherIssue] = rows[i];
-      if (roomNumber) {
-        safetyAnswers[String(roomNumber)] = {
+      if (roomNumber && safetyStatus && !safetyAnswers[String(roomNumber).trim()]) { // [v2.7] 行だけ用意された未回答の部屋は返さない
+        safetyAnswers[String(roomNumber).trim()] = {
           roomNumber: String(roomNumber),
           lastUpdated: String(lastUpdated || ''),
           updatedBy: String(updatedBy || ''),
@@ -892,51 +1095,30 @@ function submitSafetyAnswer(token, payload) {
   const isDoorStuck = Boolean(payload.isDoorStuck);
   const isOtherIssue = Boolean(payload.isOtherIssue);
 
-  const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
-  try {
-    if (cacheKey) {
-      const doneInLock = cache.get(cacheKey);
-      if (doneInLock) return { success: true, timestamp: doneInLock, duplicate: true };
-    }
-    const ss = getTargetSpreadsheet_();
-    if (!findUserRow_(ss, roomStr)) return { success: false, error: 'UNKNOWN_ROOM' };
-    const statusSheet = ss.getSheetByName(SHEET_NAMES.STATUS);
-    const logSheet = ss.getSheetByName(SHEET_NAMES.LOGS);
-    const nowStr = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm:ss');
+  // [v2.7] 部屋の存在確認はキャッシュした索引で行い、システム全体の鍵は取らない
+  if (!getRoomIndex_()[roomStr]) return { success: false, error: 'UNKNOWN_ROOM' };
+  const ss = getTargetSpreadsheet_();
+  const statusSheet = ss.getSheetByName(SHEET_NAMES.STATUS);
+  const logSheet = ss.getSheetByName(SHEET_NAMES.LOGS);
+  const nowStr = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm:ss');
 
-    // 1. 履歴シート (t_safety_logs) へ追記
-    if (logSheet) {
-      logSheet.appendRow([
-        Utilities.getUuid(), nowStr, roomStr, updatedBy, status, memberCount, safeCount,
-        isPower, isWater, memo, isProxy, isDoorTag, isDoorStuck, isOtherIssue
-      ]);
-    }
-
-    // 2. 最新状態シート (t_latest_status) の該当部屋を上書き
-    if (statusSheet) {
-      const rows = statusSheet.getDataRange().getValues();
-      let foundRowIndex = -1;
-      for (let i = 1; i < rows.length; i++) {
-        if (String(rows[i][0]) === roomStr) {
-          foundRowIndex = i + 1;
-          break;
-        }
-      }
-      const rowValues = [roomStr, nowStr, updatedBy, status, memberCount, safeCount, isPower, isWater, memo, isProxy, isDoorTag, isDoorStuck, isOtherIssue];
-      if (foundRowIndex > 0) {
-        statusSheet.getRange(foundRowIndex, 1, 1, rowValues.length).setValues([rowValues]);
-      } else {
-        statusSheet.appendRow(rowValues);
-      }
-    }
-
-    if (cacheKey) cache.put(cacheKey, nowStr, 21600);
-    invalidateInitialDataCache_();
-    return { success: true, timestamp: nowStr };
-  } finally {
-    lock.releaseLock();
+  // 1. 履歴シート (t_safety_logs) へ追記（appendRow は1行ずつ確実に追加される）
+  if (logSheet) {
+    logSheet.appendRow([
+      Utilities.getUuid(), nowStr, roomStr, updatedBy, status, memberCount, safeCount,
+      isPower, isWater, memo, isProxy, isDoorTag, isDoorStuck, isOtherIssue
+    ]);
   }
+
+  // 2. 最新状態シート (t_latest_status) の該当部屋の行だけを上書き（部屋ごとに行が決まっているので鍵は不要）
+  if (statusSheet) {
+    const row = getStatusRow_(statusSheet, roomStr);
+    const rowValues = [roomStr, nowStr, updatedBy, status, memberCount, safeCount, isPower, isWater, memo, isProxy, isDoorTag, isDoorStuck, isOtherIssue];
+    statusSheet.getRange(row, 1, 1, rowValues.length).setValues([rowValues]);
+  }
+
+  if (cacheKey) cache.put(cacheKey, nowStr, 21600);
+  return { success: true, timestamp: nowStr };
 }
 
 /**
@@ -952,15 +1134,17 @@ function clearRoomAnswer(token, roomNumber) {
     const ss = getTargetSpreadsheet_();
     const statusSheet = ss.getSheetByName(SHEET_NAMES.STATUS);
     if (statusSheet && statusSheet.getLastRow() > 1) {
-      const rows = statusSheet.getDataRange().getValues();
-      for (let i = rows.length - 1; i >= 1; i--) {
-        if (String(rows[i][0]) === roomStr) statusSheet.deleteRow(i + 1);
+      // [v2.7] 行は削除せず2列目以降を消す（部屋→行の対応がずれないように）
+      const rows = statusSheet.getRange(2, 1, statusSheet.getLastRow() - 1, 1).getValues();
+      for (let i = 0; i < rows.length; i++) {
+        if (String(rows[i][0]).trim() === roomStr) statusSheet.getRange(i + 2, 2, 1, STATUS_COLS - 1).clearContent();
       }
     }
     invalidateInitialDataCache_();
   } finally {
     lock.releaseLock();
   }
+  CacheService.getScriptCache().remove(PUBLIC_MAP_CACHE_KEY);
   writeAuditLog_({ actionType: 'ADMIN_OVERRIDE_RESET_ROOM', actor: actorLabel_(session), targetRoom: roomStr, detail: 'Reset unit status to Unconfirmed' });
   return { success: true };
 }
@@ -1142,8 +1326,11 @@ function resetAllAnswers(token) {
   const ss = getTargetSpreadsheet_();
   const statusSheet = ss.getSheetByName(SHEET_NAMES.STATUS);
   if (statusSheet && statusSheet.getLastRow() > 1) {
-    statusSheet.getRange(2, 1, statusSheet.getLastRow() - 1, statusSheet.getLastColumn()).clearContent();
+    // [v2.7] 部屋番号（1列目）は残して回答だけ消す。全部屋の行を用意しておき、発災時に行の追加で待たないようにする
+    statusSheet.getRange(2, 2, statusSheet.getLastRow() - 1, Math.max(statusSheet.getLastColumn() - 1, 1)).clearContent();
   }
+  ensureStatusRows_(statusSheet, Object.keys(getRoomIndex_(true)));
+  CacheService.getScriptCache().remove(PUBLIC_MAP_CACHE_KEY);
   invalidateInitialDataCache_();
   writeAuditLog_({ actionType: 'ADMIN_RESET_ALL', actor: actorLabel_(session), targetRoom: 'ALL', detail: 'All answers reset' });
   return { success: true };
@@ -1200,15 +1387,17 @@ function recordAuditLog(token, entry) {
     actor: actorLabel_(session),
     targetRoom: String(entry.targetRoom || '-').slice(0, 20),
     detail: String(entry.detail || '').slice(0, 500)
-  });
+  }, { light: true });
 }
 
 /**
- * 操作監査ログの記録（Googleドライブ内スプレッドシート ＆ 年度フォルダ内CSVへ自動保存）※内部用
+ * 操作監査ログの記録 ※内部用
+ * [v2.7] シートへの追記は鍵を取らない（appendRow は1行ずつ確実に追加される）。
+ *        年度フォルダ内CSVへの追記（ファイル全体の読み書き）は管理操作だけ行い、鍵を取る。
+ *        opts.light = true（ログイン・画面操作など件数の多い記録）はシートのみ。
  */
-function writeAuditLog_(entry) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+function writeAuditLog_(entry, opts) {
+  opts = opts || {};
   try {
     const nowStr = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm:ss');
     const rowData = [
@@ -1224,25 +1413,23 @@ function writeAuditLog_(entry) {
 
     const ss = getTargetSpreadsheet_();
     if (ss) {
-      let auditSheet = ss.getSheetByName(SHEET_NAMES.AUDIT_LOGS);
-      if (!auditSheet) {
-        auditSheet = ss.insertSheet(SHEET_NAMES.AUDIT_LOGS);
-        auditSheet.appendRow(['audit_id', 'timestamp', 'term', 'mode', 'action_type', 'actor', 'target_room', 'detail']);
-      }
-      auditSheet.appendRow(rowData);
+      const auditSheet = ss.getSheetByName(SHEET_NAMES.AUDIT_LOGS);
+      if (auditSheet) auditSheet.appendRow(rowData);
     }
 
-    appendAuditLogToDriveCsv_(rowData);
+    if (!opts.light) {
+      const lock = LockService.getScriptLock();
+      if (lock.tryLock(5000)) {
+        try { appendAuditLogToDriveCsv_(rowData); } finally { lock.releaseLock(); }
+      }
+    }
     return { success: true };
   } catch (e) {
     console.warn('Audit log write warning: ' + e.toString());
     return { success: false, error: 'AUDIT_WRITE_FAILED' };
-  } finally {
-    lock.releaseLock();
   }
 }
 
-/**
 /**
  * 年度フォルダ内へ監査ログCSVを自動生成・追記
  */
@@ -1271,7 +1458,17 @@ function appendAuditLogToDriveCsv_(rowData) {
  * 初回起動時にスプレッドシートの各シートと初期マスタを自動構築
  * Initializes all required sheets and sample unit data on first run.
  */
+const INIT_OK_CACHE_KEY = 'initok_v27';
+
 function initSpreadsheetIfNeeded_() {
+  // [v2.7] 一度確認したら6時間は確認を省く（画面を開くたびにシートの有無を調べない）
+  const cache = CacheService.getScriptCache();
+  if (cache.get(INIT_OK_CACHE_KEY)) return;
+  initSpreadsheetNow_();
+  cache.put(INIT_OK_CACHE_KEY, '1', 21600);
+}
+
+function initSpreadsheetNow_() {
   const ss = getTargetSpreadsheet_();
   if (!ss) return;
 
@@ -1300,6 +1497,7 @@ function initSpreadsheetIfNeeded_() {
   if (!ss.getSheetByName(SHEET_NAMES.STATUS)) {
     const s = ss.insertSheet(SHEET_NAMES.STATUS);
     s.appendRow(['room_number', 'last_updated', 'updated_by', 'safety_status', 'member_count', 'safe_count', 'is_power_outage', 'is_water_outage', 'memo', 'is_proxy', 'is_door_tag', 'is_door_stuck', 'is_other_issue']);
+    ensureStatusRows_(s, Object.keys(getRoomIndex_(true)));
   }
 
   if (!ss.getSheetByName(SHEET_NAMES.LOGS)) {
